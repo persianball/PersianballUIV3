@@ -1,0 +1,50 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:persian_ball/views/widgets/near_viewport.dart';
+
+void main() {
+  testWidgets('دور از دید ساخته نمی‌شود؛ با اسکرول یا جابه‌جایی ساخته می‌شود',
+      (t) async {
+    final tick = ValueNotifier(0);
+    addTearDown(tick.dispose);
+    double gap = 3000;
+    late StateSetter rebuild;
+    Widget lazy(String name) => NearViewport(
+          recheck: tick,
+          placeholder: const SizedBox(height: 40),
+          child: SizedBox(height: 40, child: Text(name)),
+        );
+    await t.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: SingleChildScrollView(
+          child: StatefulBuilder(builder: (_, set) {
+            rebuild = set;
+            return Column(children: [
+              lazy('بالا'),
+              SizedBox(height: gap),
+              lazy('وسط'),
+              const SizedBox(height: 3000),
+              lazy('پایین'),
+            ]);
+          }),
+        ),
+      ),
+    ));
+    await t.pump();
+    expect(find.text('بالا'), findsOneWidget);
+    expect(find.text('وسط'), findsNothing);
+
+    rebuild(() => gap = 100);
+    await t.pump();
+    tick.value++;
+    await t.pump();
+    expect(find.text('وسط'), findsOneWidget);
+    expect(find.text('پایین'), findsNothing);
+
+    await t.drag(find.byType(SingleChildScrollView), const Offset(0, -2900));
+    await t.pumpAndSettle();
+    expect(find.text('پایین'), findsOneWidget);
+    // یک‌بار که ساخته شد می‌ماند
+    expect(find.text('بالا'), findsOneWidget);
+  });
+}

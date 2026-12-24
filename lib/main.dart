@@ -3,7 +3,6 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:persian_ball/bloc/cart/cart_bloc.dart';
 import 'package:persian_ball/services/auth_service.dart';
 import 'package:persian_ball/bloc/login/login_bloc.dart';
-import 'package:persian_ball/bloc/product_detail/product_detail_bloc.dart';
 import 'package:persian_ball/constant/app_color.dart';
 import 'package:persian_ball/constant/app_shapes.dart';
 import 'package:flutter/services.dart';
@@ -152,8 +151,6 @@ class _MyAppState extends State<MyApp> {
         BlocProvider(create: (context) => CartBloc()),
         BlocProvider(create: (context) => authBloc),
         BlocProvider(create: (context) => ProductBloc()),
-        BlocProvider(create: (context) => ProductDetailBloc()),
-        BlocProvider(create: (context) => ProductDetailVariantBloc()),
         BlocProvider(create: (context) => AddressBloc()),
       ],
       child: _AuthChangeReloader(

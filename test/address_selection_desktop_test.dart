@@ -30,12 +30,13 @@ final _addresses = [
     ),
 ];
 
-Future<void> _pump(WidgetTester t, Size size) async {
+Future<void> _pump(WidgetTester t, Size size,
+    {List<AddressModel>? items}) async {
   t.view.physicalSize = size;
   t.view.devicePixelRatio = 1;
   addTearDown(t.view.reset);
   await t.pumpWidget(BlocProvider<AddressBloc>(
-    create: (_) => _FakeAddressBloc(_addresses),
+    create: (_) => _FakeAddressBloc(items ?? _addresses),
     child: const MaterialApp(home: AddressSelectionPage()),
   ));
   await t.pumpAndSettle();
@@ -49,10 +50,12 @@ void main() {
     expect(card.left, greaterThan(200));
     // ستونِ کناری و دکمه‌ی پرداخت
     expect(find.text('ارسال به'), findsOneWidget);
-    expect(find.text('یکی از آدرس‌ها را انتخاب کن'), findsOneWidget);
+    // آدرسِ پیش‌فرض خودکار انتخاب شده: کارت + ستونِ کناری
+    expect(find.text('یکی از آدرس‌ها را انتخاب کن'), findsNothing);
+    expect(find.text('آدرس 1'), findsNWidgets(2));
     expect(find.byType(FloatingActionButton), findsNothing);
     // دو کارت در یک ردیف
-    final c1 = t.getRect(find.text('آدرس 1'));
+    final c1 = t.getRect(find.text('آدرس 1').first);
     final c2 = t.getRect(find.text('آدرس 2'));
     expect((c1.top - c2.top).abs(), lessThan(2));
 
@@ -68,5 +71,23 @@ void main() {
     expect(find.text('ارسال به'), findsNothing);
     final w = t.getSize(find.widgetWithText(ElevatedButton, 'نهایی‌سازی و پرداخت')).width;
     expect(w, greaterThan(340)); // ۳۹۰ − حاشیه‌ها
+  });
+
+  bool canPay(WidgetTester t) =>
+      t
+          .widget<ElevatedButton>(
+              find.widgetWithText(ElevatedButton, 'نهایی‌سازی و پرداخت'))
+          .onPressed !=
+      null;
+
+  testWidgets('آدرسِ موجود خودکار انتخاب می‌شود، حتی بدونِ پیش‌فرض', (t) async {
+    await _pump(t, const Size(390, 844), items: _addresses.sublist(1));
+    expect(canPay(t), isTrue);
+    expect(t.widget<Radio<int>>(find.byType(Radio<int>).first).groupValue, 2);
+  });
+
+  testWidgets('بدونِ آدرس، پرداخت بسته می‌ماند', (t) async {
+    await _pump(t, const Size(390, 844), items: const []);
+    expect(canPay(t), isFalse);
   });
 }

@@ -17,12 +17,16 @@ class CourseService {
   /// پشتیبانی هم داخل لیست دوره‌ها می‌آیند.
   static const int courseCategory = 1;
 
-  static Future<CoursesResponse> fetchCourses({String? nextPageUrl}) async {
+  /// دسته‌ی «کلاس» (حضوری، با زمان و مکان). همان endpointِ دوره‌هاست.
+  static const int classCategory = CourseDetailResponse.classCategoryId;
+
+  static Future<CoursesResponse> fetchCourses(
+      {String? nextPageUrl, int category = courseCategory}) async {
     // لینکِ صفحه‌ی بعدی خودش پارامتر category را همراه دارد.
     final uri = nextPageUrl != null && nextPageUrl.isNotEmpty
         ? Uri.parse(nextPageUrl)
         : Uri.parse(
-            '${URLs.baseUrl}v2/product/course/?category=$courseCategory');
+            '${URLs.baseUrl}v2/product/course/?category=$category');
 
     final res = await http.get(uri);
     if (res.statusCode >= 200 && res.statusCode < 300) {

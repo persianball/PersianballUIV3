@@ -114,6 +114,8 @@ class _OrderSummaryPageState extends State<OrderSummaryPage> {
       return;
     }
     if (_applyingDiscount) return;
+    // صفحه‌کلید بسته می‌شود تا نتیجه‌ی کد و مبلغِ تازه دیده شود
+    FocusManager.instance.primaryFocus?.unfocus();
     setState(() {
       _applyingDiscount = true;
       _discountError = null;
@@ -782,33 +784,15 @@ class _OrderSummaryPageState extends State<OrderSummaryPage> {
                                         size: 18, color: AppColor.errorDark),
                                     const SizedBox(width: 8),
                                     Expanded(
-                                      child: Column(
-                                        crossAxisAlignment: CrossAxisAlignment.start,
-                                        children: [
-                                          Text(
-                                            _discountError!.message,
-                                            style: const TextStyle(
-                                              fontFamily: 'Estedad',
-                                              fontSize: 12.5,
-                                              height: 1.6,
-                                              color: AppColor.errorDark,
-                                              fontWeight: FontWeight.w600,
-                                            ),
-                                          ),
-                                          if (_discountError!.status > 0)
-                                            Text(
-                                              'HTTP ${_discountError!.status}'
-                                              '${(_discountError!.raw ?? '').isNotEmpty ? ' — ${_discountError!.raw}' : ''}',
-                                              textDirection: TextDirection.ltr,
-                                              maxLines: 3,
-                                              overflow: TextOverflow.ellipsis,
-                                              style: const TextStyle(
-                                                fontFamily: 'Estedad',
-                                                fontSize: 10.5,
-                                                color: AppColor.onSurfaceVariant,
-                                              ),
-                                            ),
-                                        ],
+                                      child: Text(
+                                        _discountError!.message,
+                                        style: const TextStyle(
+                                          fontFamily: 'Estedad',
+                                          fontSize: 12.5,
+                                          height: 1.6,
+                                          color: AppColor.errorDark,
+                                          fontWeight: FontWeight.w600,
+                                        ),
                                       ),
                                     ),
                                   ],

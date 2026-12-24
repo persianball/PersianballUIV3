@@ -1,5 +1,6 @@
 // lib/views/screens/course_detail_page.dart
 import 'package:flutter/material.dart';
+import 'package:persian_ball/views/widgets/near_viewport.dart';
 import 'package:persian_ball/views/widgets/app_buttons.dart';
 import 'package:persian_ball/constant/app_shapes.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -569,26 +570,8 @@ class _CourseDetailPageState extends State<CourseDetailPage>
                 color: color)),
       );
 
-  Widget _lockedChip() => Container(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-        decoration: ShapeDecoration(
-          color: AppColor.onSurfaceVariant.withValues(alpha: 0.12),
-          shape: AppShapes.pill,
-        ),
-        child: const Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(Icons.lock_rounded, size: 11, color: AppColor.onSurfaceVariant),
-            SizedBox(width: 3),
-            Text('قفل',
-                style: TextStyle(
-                    fontFamily: 'Estedad',
-                    fontSize: 10.5,
-                    fontWeight: FontWeight.w700,
-                    color: AppColor.onSurfaceVariant)),
-          ],
-        ),
-      );
+  Widget _lockedMark() => const Icon(Icons.lock_rounded,
+      size: 15, semanticLabel: 'قفل', color: AppColor.onSurfaceVariant);
 
   /// یک هفته‌ی برنامه. [scope] خالی یعنی خودِ دوره، c<id> یعنی یک زیرمجموعه.
   Widget _weekCard(CourseWeekGroup week,
@@ -613,25 +596,38 @@ class _CourseDetailPageState extends State<CourseDetailPage>
             // باز شود.
             key: ValueKey('week_${id}_$_openWeek'),
             initiallyExpanded: id == _openWeek,
-            onExpansionChanged: (open) => _openWeek = open ? id : null,
+            onExpansionChanged: (open) {
+              _openWeek = open ? id : null;
+              // بعد از انیمیشن، هفته‌های پایین‌تر جابه‌جا شده‌اند
+              Future<void>.delayed(const Duration(milliseconds: 350), () {
+                if (mounted) _weeksMoved.value++;
+              });
+            },
             iconColor: AppColor.goldEnd,
             collapsedIconColor: AppColor.onSurfaceVariant,
+            // تصویرِ هفته کمک می‌کند در دوره‌ی جامع معلوم شود این بخش مالِ
+            // کدام دوره است؛ دوره‌ای که هیچ کاوری ندارد جای خالی نمی‌گیرد.
+            leading: week.thumbnail == null ? null : _weekThumb(week.thumbnail!),
             title: Row(
               children: [
                 Flexible(
-                  child: Text(week.title,
+                  child: Text(week.name?.main ?? week.title,
                       style: const TextStyle(
                           fontFamily: 'Estedad',
                           fontWeight: FontWeight.w700,
                           color: AppColor.onSurface)),
                 ),
-                if (locked) ...[const SizedBox(width: 8), _lockedChip()],
+                if (locked) ...[const SizedBox(width: 6), _lockedMark()],
               ],
             ),
             subtitle: Text(
-                locked
-                    ? '${week.allSections.length} ویدیو، پس از تهیه‌ی دوره باز می‌شود'
-                    : _weekSubtitle(week, scope),
+                [
+                  if (week.name?.week != null) week.name!.week!,
+                  // «با تهیه‌ی دوره باز می‌شود» روی پرده‌ی داخلِ هفته هست
+                  locked
+                      ? '${week.allSections.length} ویدیو'
+                      : _weekSubtitle(week, scope),
+                ].join('، '),
                 style: const TextStyle(
                     fontFamily: 'Estedad',
                     fontSize: 11,
@@ -687,7 +683,7 @@ class _CourseDetailPageState extends State<CourseDetailPage>
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if ((group.weekName ?? '').trim().isNotEmpty)
+          if (week.hasNamedGroups && (group.weekName ?? '').trim().isNotEmpty)
             Padding(
               padding: const EdgeInsets.fromLTRB(4, 2, 4, 10),
               child: Row(
@@ -791,6 +787,37 @@ class _CourseDetailPageState extends State<CourseDetailPage>
                     errorBuilder: (_, __, ___) => _sectionFallbackThumb(),
                   ),
           ),
+        ),
+      ),
+    );
+  }
+
+  /// با باز و بسته شدنِ هر هفته یکی جلو می‌رود
+  final ValueNotifier<int> _weeksMoved = ValueNotifier<int>(0);
+
+  @override
+  void dispose() {
+    _weeksMoved.dispose();
+    super.dispose();
+  }
+
+  Widget _weekThumb(String url) {
+    final blank = Container(
+        width: 64, height: 44, color: AppColor.outlineVariantDark);
+    return ClipRRect(
+      borderRadius: AppShapes.radius(AppShapes.rSm),
+      child: NearViewport(
+        recheck: _weeksMoved,
+        placeholder: blank,
+        child: Image.network(
+          _abs(url),
+          width: 64,
+          height: 44,
+          cacheWidth: 192,
+          fit: BoxFit.cover,
+          frameBuilder: (_, child, frame, sync) =>
+              sync || frame != null ? child : blank,
+          errorBuilder: (_, __, ___) => _sectionFallbackThumb(),
         ),
       ),
     );
@@ -927,6 +954,8 @@ class _CourseDetailPageState extends State<CourseDetailPage>
                                         // مکان یک خطِ کامل برای خودش دارد؛ پیش‌تر با چیپِ ظرفیت و
                                         // وضعیت در یک ردیف بود و وقتی وضعیت «ثبت‌نام بسته» (پهن‌تر
                                         // از «فعال») بود، نامِ مکان به «دور… ه…» له می‌شد.
+                                        // دوره اصلاً مکان ندارد و این خط فقط برای کلاس است.
+                                        if (data.isClass && item.location != null) ...[
                                         Row(
                                           crossAxisAlignment:
                                               CrossAxisAlignment.start,
@@ -941,9 +970,7 @@ class _CourseDetailPageState extends State<CourseDetailPage>
                                             const SizedBox(width: 4),
                                             Expanded(
                                               child: Text(
-                                                item.location == null
-                                                    ? 'دوره‌ی آنلاین'
-                                                    : 'مکان: ${item.location}',
+                                                'مکان: ${item.location}',
                                                 maxLines: 2,
                                                 overflow: TextOverflow.ellipsis,
                                                 style: const TextStyle(
@@ -956,6 +983,7 @@ class _CourseDetailPageState extends State<CourseDetailPage>
                                           ],
                                         ),
                                         const SizedBox(height: 6),
+                                        ],
                                         Wrap(
                                           spacing: 6,
                                           runSpacing: 6,
@@ -970,7 +998,7 @@ class _CourseDetailPageState extends State<CourseDetailPage>
                                                 color: AppColor.onSurfaceVariant),
                                           ],
                                         ),
-                                        if (item.time != null) ...[
+                                        if (data.isClass && item.time != null) ...[
                                           const SizedBox(height: 6),
                                           Row(
                                             crossAxisAlignment:
@@ -1019,9 +1047,19 @@ class _CourseDetailPageState extends State<CourseDetailPage>
                                             ],
                                           ),
                                         ],
-                                        if (item.giftProduct != null) ...[
+                                        if (item.realGift != null) ...[
                                           const SizedBox(height: 8),
-                                          _giftBanner(item.giftProduct!),
+                                          _giftBanner(item.realGift!),
+                                        ] else if (!data.isClass) ...[
+                                          const SizedBox(height: 6),
+                                          Text(
+                                            item.giftLabel,
+                                            style: const TextStyle(
+                                                fontFamily: 'Estedad',
+                                                fontWeight: FontWeight.w600,
+                                                color: AppColor
+                                                    .onSurfaceVariant),
+                                          ),
                                         ],
                                         const SizedBox(height: 6),
                                         _timeLocationPrice(item),
@@ -1031,7 +1069,11 @@ class _CourseDetailPageState extends State<CourseDetailPage>
                                         // می‌افزاید؛ پس اینجا فقط وضعیت
                                         // انتخاب نشان داده می‌شود.
                                         if (item.isActive)
-                                          _VariantSelectionMark(selected: selected),
+                                          _VariantSelectionMark(
+                                            selected: selected,
+                                            idleLabel: data.isClass
+                                                ? 'انتخاب این زمان'
+                                                : 'انتخاب این گزینه'),
                                       ],
                                     ),
                                   ),
@@ -1111,8 +1153,8 @@ class _CourseDetailPageState extends State<CourseDetailPage>
       child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text('درباره‌ی دوره',
-            style: TextStyle(
+        Text(data.isClass ? 'درباره‌ی کلاس' : 'درباره‌ی دوره',
+            style: const TextStyle(
                 fontFamily: 'Estedad',
                 fontSize: 15,
                 fontWeight: FontWeight.w800,
@@ -1145,7 +1187,10 @@ class _CourseDetailPageState extends State<CourseDetailPage>
     );
   }
 
-  /// تب‌های برنامه‌ی هفتگی و زمان و مکان برگزاری
+  /// تب‌های برنامه‌ی هفتگی و گزینه‌های خرید.
+  ///
+  /// «زمان و مکان برگزاری» فقط برای کلاس است؛ گزینه‌های دوره در پشتیبان و
+  /// هدیه (مثلاً همراه با فلش) فرق دارند، نه در زمان و مکان.
   Widget _detailTabs(CourseDetailResponse data) {
     return DetailTabs(
       tabs: [
@@ -1164,8 +1209,10 @@ class _CourseDetailPageState extends State<CourseDetailPage>
             },
           ),
         DetailTab(
-          title: 'زمان و مکان برگزاری',
-          icon: Icons.place_rounded,
+          title: data.isClass ? 'زمان و مکان برگزاری' : 'پشتیبان و هدیه',
+          icon: data.isClass
+              ? Icons.place_rounded
+              : Icons.support_agent_rounded,
           builder: (context) => Column(
             children: List.generate(
               data.detail.timeAndLocation.length,
@@ -1177,7 +1224,7 @@ class _CourseDetailPageState extends State<CourseDetailPage>
     );
   }
 
-  /// نوار خرید: اگر دوره چند زمان/مکان دارد، اول نشان می‌دهد کدام یک
+  /// نوار خرید: اگر دوره چند گزینه دارد، اول نشان می‌دهد کدام یک
   /// انتخاب شده تا کاربر کورکورانه دکمه را نزند.
   Widget _actionSection() {
     return Column(
@@ -1201,7 +1248,7 @@ class _CourseDetailPageState extends State<CourseDetailPage>
                   const SizedBox(width: 6),
                   Expanded(
                     child: Text(
-                      'انتخاب شما: ${_variantLabel(selected)}',
+                      'انتخاب شما: ${_variantLabel(snapshot.data!, selected)}',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
@@ -1222,12 +1269,13 @@ class _CourseDetailPageState extends State<CourseDetailPage>
   }
 
   /// برچسب کوتاه یک واریانت برای نمایش در نوار خرید
-  String _variantLabel(CourseTimeAndLocationItem item) {
-    final place = (item.location == null || item.location!.isEmpty)
-        ? 'دوره‌ی آنلاین'
-        : item.location!;
-    final time = item.time;
-    return (time == null || time.isEmpty) ? place : '$place — $time';
+  String _variantLabel(CourseDetailResponse data, CourseTimeAndLocationItem item) {
+    final parts = data.isClass
+        ? [item.location, item.time]
+        : [item.coach?.fullName, item.giftLabel];
+    final label =
+        parts.where((p) => (p ?? '').trim().isNotEmpty).join('، ');
+    return label.isEmpty ? item.courseName : label;
   }
 
   /// ردیف دکمه‌های اقدام: میان‌بر سبد + افزودن به سبد
@@ -1328,7 +1376,7 @@ class _CourseDetailPageState extends State<CourseDetailPage>
   // ---------- چیدمان دسکتاپ ----------
 
   /// سربرگ دسکتاپ: دکمه‌ی بازگشت + عنوان صفحه
-  Widget _desktopHeader() {
+  Widget _desktopHeader(CourseDetailResponse data) {
     return Row(
       children: [
         MouseRegion(
@@ -1348,8 +1396,8 @@ class _CourseDetailPageState extends State<CourseDetailPage>
           ),
         ),
         const SizedBox(width: 12),
-        const Text('جزییات دوره',
-            style: TextStyle(
+        Text(data.isClass ? 'جزییات کلاس' : 'جزییات دوره',
+            style: const TextStyle(
                 fontFamily: 'Estedad',
                 fontSize: 16,
                 fontWeight: FontWeight.w700,
@@ -1429,7 +1477,7 @@ class _CourseDetailPageState extends State<CourseDetailPage>
       padding: EdgeInsets.zero,
       children: [
         const SizedBox(height: 20),
-        CenteredContent(maxWidth: maxWidth, child: _desktopHeader()),
+        CenteredContent(maxWidth: maxWidth, child: _desktopHeader(data)),
         const SizedBox(height: 20),
         CenteredContent(
           maxWidth: maxWidth,
@@ -1559,8 +1607,8 @@ class _CourseDetailPageState extends State<CourseDetailPage>
                       icon: const Icon(Icons.arrow_back_rounded),
                       onPressed: () => Navigator.of(context).maybePop(),
                     ),
-                    title: const Text('جزییات دوره',
-                        style: TextStyle(fontFamily: 'Estedad', color: AppColor.onSurface)),
+                    title: Text(data.isClass ? 'جزییات کلاس' : 'جزییات دوره',
+                        style: const TextStyle(fontFamily: 'Estedad', color: AppColor.onSurface)),
                     flexibleSpace: FlexibleSpaceBar(
                       stretchModes: const [StretchMode.zoomBackground, StretchMode.fadeTitle],
                       background: Stack(
@@ -1740,9 +1788,13 @@ class _VariantTapTarget extends StatelessWidget {
 
 /// نشانگر انتخاب زیر هر کارت واریانت: «انتخاب شد» یا دعوت به انتخاب.
 class _VariantSelectionMark extends StatelessWidget {
-  const _VariantSelectionMark({required this.selected});
+  const _VariantSelectionMark(
+      {required this.selected, required this.idleLabel});
 
   final bool selected;
+
+  /// متنِ دعوت به انتخاب، پیش از انتخاب
+  final String idleLabel;
 
   @override
   Widget build(BuildContext context) {
@@ -1774,7 +1826,7 @@ class _VariantSelectionMark extends StatelessWidget {
           ),
           const SizedBox(width: 6),
           Text(
-            selected ? 'انتخاب شد' : 'انتخاب این زمان',
+            selected ? 'انتخاب شد' : idleLabel,
             style: TextStyle(
               fontFamily: 'Estedad',
               fontSize: 13,

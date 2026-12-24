@@ -185,6 +185,8 @@ class _OTPVerificationPageState extends State<OTPVerificationPage> {
             builder: (context, state) {
               return PinCodeTextField(
                 appContext: context,
+                // بدونِ این، دکمه‌ی «تایید» همیشه کد را خالی می‌دید
+                controller: _otpController,
                 length: 5,
                 keyboardType: TextInputType.number,
                 animationType: AnimationType.fade,

@@ -27,7 +27,6 @@ class StaticContent {
       'قیمت‌ها و موجودی کالاها ممکن است تغییر کند. مبنای فروش، قیمت لحظه ثبت سفارش است.',
       'در صورت ناموجود شدن کالا پس از ثبت سفارش، مبلغ پرداختی حداکثر ظرف ۷۲ ساعت کاری به حساب خریدار بازگردانده می‌شود.',
       'مهلت درخواست مرجوعی برای کالاهای سالم و استفاده‌نشده، ۷ روز پس از تحویل است.',
-      'این متن نمونه است و باید با متن حقوقی نهایی فروشگاه جایگزین شود.',
     ],
   );
 
@@ -38,7 +37,6 @@ class StaticContent {
       'اطلاعات پرداخت شما نزد فروشگاه ذخیره نمی‌شود و پرداخت از طریق درگاه بانکی معتبر انجام می‌گیرد.',
       'اطلاعات شما بدون رضایت شما در اختیار اشخاص ثالث قرار نمی‌گیرد، مگر بر اساس الزام قانونی.',
       'شما می‌توانید هر زمان از طریق بخش «امنیت حساب» درخواست حذف حساب و داده‌های خود را ثبت کنید.',
-      'این متن نمونه است و باید با سیاست حریم خصوصی نهایی جایگزین شود.',
     ],
   );
 
@@ -47,7 +45,7 @@ class StaticContent {
     paragraphs: [
       'پرشین‌بال فروشگاهی تخصصی در حوزه لوازم ورزشی و دوره‌های آموزشی فوتبال و فریستایل است.',
       'هدف ما فراهم کردن کالای اصل با قیمت منصفانه و آموزش‌های کاربردی برای ورزشکاران در همه سطوح است.',
-      'این متن نمونه است و باید با معرفی نهایی فروشگاه جایگزین شود.',
+      'دوره‌ها گام‌به‌گام و هفته‌به‌هفته پیش می‌روند و در کنارشان پشتیبان داری؛ کلاس‌های حضوری هم برای کسانی است که تمرین کنار مربی را ترجیح می‌دهند.',
     ],
   );
 }
@@ -121,7 +119,8 @@ class StaticContentPage extends StatelessWidget {
 class SupportPage extends StatelessWidget {
   const SupportPage({super.key});
 
-  static const String phone = '02100000000';
+  /// همان شماره‌ی واتس‌اپی که خودِ آکادمی در توضیحاتِ کلاس‌ها اعلام کرده.
+  static const String whatsapp = '989394226982';
   static const String email = 'support@persianball.ir';
 
   Future<void> _open(BuildContext context, Uri uri) async {
@@ -168,12 +167,6 @@ class SupportPage extends StatelessWidget {
               ),
               SizedBox(height: isDesktop ? 24 : 16),
               _tile(
-                icon: Icons.call_outlined,
-                title: 'تماس تلفنی',
-                subtitle: phone,
-                onTap: () => _open(context, Uri.parse('tel:$phone')),
-              ),
-              _tile(
                 icon: Icons.mail_outline,
                 title: 'ایمیل',
                 subtitle: email,
@@ -183,8 +176,8 @@ class SupportPage extends StatelessWidget {
                 icon: Icons.chat_bubble_outline,
                 title: 'پیام در واتس‌اپ',
                 subtitle: 'پاسخ در کمتر از ۲۴ ساعت',
-                onTap: () => _open(
-                    context, Uri.parse('https://wa.me/98$phone')),
+                onTap: () =>
+                    _open(context, Uri.parse('https://wa.me/$whatsapp')),
               ),
             ],
             );

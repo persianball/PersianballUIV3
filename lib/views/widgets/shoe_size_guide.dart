@@ -21,12 +21,18 @@ Future<void> showShoeSizeGuide(
   required Map<String, bool> availability,
   String? selectedSize,
   ValueChanged<String>? onPick,
-}) {
-  final guide = ShoeSizeGuide(
-    availability: availability,
-    selectedSize: selectedSize,
-    onPick: onPick,
-  );
+}) =>
+    showSizeGuideSheet(
+      context,
+      ShoeSizeGuide(
+        availability: availability,
+        selectedSize: selectedSize,
+        onPick: onPick,
+      ),
+    );
+
+/// قابِ مشترکِ راهنماهای سایز (کفش و لباس).
+Future<void> showSizeGuideSheet(BuildContext context, Widget guide) {
   final bool wide =
       MediaQuery.of(context).size.width >= AppBreakpoints.tablet;
   if (wide) {

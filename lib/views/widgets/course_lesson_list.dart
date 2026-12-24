@@ -11,6 +11,7 @@ import 'package:persian_ball/constant/app_color.dart';
 import 'package:persian_ball/constant/app_shapes.dart';
 import 'package:persian_ball/models/course_models.dart';
 import 'package:persian_ball/services/course_progress_service.dart';
+import 'package:persian_ball/utils/week_name.dart';
 import 'package:persian_ball/views/widgets/app_network_image.dart';
 import 'package:persian_ball/views/widgets/motion.dart';
 
@@ -56,8 +57,8 @@ List<CourseLesson> flattenLessons(List<MyCourseWeek> weeks) {
   int flat = 0;
   for (int wi = 0; wi < weeks.length; wi++) {
     final week = weeks[wi];
-    final name = (week.weekName ?? '').trim();
-    final title = name.isNotEmpty ? name : 'هفته ${week.weekNumber}';
+    final title =
+        WeekName.parse(week.weekName)?.full ?? 'هفته ${week.weekNumber}';
     for (int si = 0; si < week.sections.length; si++) {
       out.add(CourseLesson(
         weekIndex: wi,
@@ -448,6 +449,7 @@ class _CourseLessonListState extends State<CourseLessonList> {
         widget.lessons.where((l) => l.weekIndex == weekIndex).toList();
     final seen = lessons.where((l) => progress.isSeen(l.progressKey)).length;
     final done = lessons.isNotEmpty && seen == lessons.length;
+    final name = WeekName.parse(title);
 
     return SizedBox(
       height: kWeekHeaderHeight,
@@ -477,7 +479,7 @@ class _CourseLessonListState extends State<CourseLessonList> {
           const SizedBox(width: 8),
           Expanded(
             child: Text(
-              title,
+              name?.main ?? title,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: const TextStyle(
@@ -488,6 +490,21 @@ class _CourseLessonListState extends State<CourseLessonList> {
               ),
             ),
           ),
+          // نامِ بلندِ دوره بریده می‌شود، ولی «هفته سوم» باید همیشه دیده شود؛
+          // وگرنه سه هفته‌ی یک دوره در فهرست عینِ هم می‌شوند.
+          if (name?.week != null)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+              child: Text(
+                name!.week!,
+                style: const TextStyle(
+                  fontFamily: 'Estedad',
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w700,
+                  color: AppColor.pitchGreen,
+                ),
+              ),
+            ),
           Text(
             '$seen/${lessons.length}',
             style: const TextStyle(

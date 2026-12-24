@@ -12,6 +12,8 @@ import '../../bloc/login/login_bloc.dart';
 import 'login_page.dart';
 import 'otp_verification_page.dart';
 import 'package:persian_ball/services/auth_service.dart';
+import 'package:persian_ball/services/contact_change_service.dart';
+import 'package:persian_ball/views/widgets/modals/contact_change_sheet.dart';
 import 'package:http/http.dart' as http;
 import 'dart:convert';
 
@@ -488,7 +490,7 @@ class _ProfilePageState extends State<ProfilePage> {
         icon: Icon(Icons.headset_mic_outlined,
             color: AppColor.goldEnd),
         title: 'تماس با پشتیبانی',
-        subtitle: 'تلفن، ایمیل و پیام‌رسان',
+        subtitle: 'ایمیل و واتس‌اپ',
       )),
       hover(MenuTileWidget(
         margin: tileMargin,
@@ -530,8 +532,6 @@ class _ProfileCompletionFormState extends State<_ProfileCompletionForm> {
   final _formKey = GlobalKey<FormState>();
   final _firstNameController = TextEditingController();
   final _lastNameController = TextEditingController();
-  final _emailController = TextEditingController();
-  final _mobileController = TextEditingController();
   final _birthDateController = TextEditingController();
   String? _gender;
 
@@ -539,14 +539,13 @@ class _ProfileCompletionFormState extends State<_ProfileCompletionForm> {
   bool _isEmailVerified = false;
   bool _isMobileVerified = false;
 
-  /// مقادیری که سرور برگردانده است.
-  ///
-  /// مهم: اندپوینت POST /v1/user اگر همان ایمیل فعلی کاربر را دوباره
-  /// دریافت کند، با خطای «email_exists» رد می‌کند (یکتایی را نسبت به خود
-  /// کاربر هم چک می‌کند). پس ایمیل/موبایل فقط وقتی فرستاده می‌شوند که
-  /// واقعاً عوض شده باشند.
-  String _serverEmail = '';
-  String _serverMobile = '';
+  /// ایمیل و موبایلِ ثبت‌شده در سرور. این دو فیلدِ فرم نیستند: فقط با کدِ
+  /// تأیید عوض می‌شوند ([showContactChangeSheet]).
+  String _email = '';
+  String _mobile = '';
+
+  String _current(ContactKind kind) =>
+      kind == ContactKind.email ? _email : _mobile;
 
   @override
   void initState() {
@@ -561,23 +560,22 @@ class _ProfileCompletionFormState extends State<_ProfileCompletionForm> {
       if (profile != null) {
         _firstNameController.text = profile['first_name'] ?? '';
         _lastNameController.text = profile['last_name'] ?? '';
-        _emailController.text = profile['email'] ?? '';
-        _mobileController.text = profile['mobile_number'] ?? '';
-        _serverEmail = _emailController.text;
-        _serverMobile = _mobileController.text;
+        _email = (profile['email'] ?? '').toString().trim();
+        _mobile = (profile['mobile_number'] ?? '').toString().trim();
         _birthDateController.text = profile['birth_date'] ?? '';
         _gender = profile['gender'];
         _isEmailVerified = profile['is_email_verified'] == true;
         _isMobileVerified = profile['is_mobile_verified'] == true;
       }
     } catch (e) {
+      if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
             content: Text('خطا در دریافت اطلاعات پروفایل'),
             backgroundColor: Colors.red),
       );
     }
-    setState(() => _loading = false);
+    if (mounted) setState(() => _loading = false);
   }
 
   void _navigateToOtpVerification(
@@ -599,21 +597,31 @@ class _ProfileCompletionFormState extends State<_ProfileCompletionForm> {
     });
   }
 
+  Future<void> _changeContact(ContactKind kind) async {
+    final value = await showContactChangeSheet(context, kind: kind);
+    if (value == null || !mounted) return;
+    await _fetchProfile();
+    if (!mounted) return;
+    // پیامِ موفقیت فقط وقتی سرور واقعاً مقدارِ تازه را برگرداند
+    final bool saved = _current(kind) == value;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+      content: Text(
+        saved
+            ? '${kind.label} عوض شد'
+            : 'کد پذیرفته شد ولی سرور هنوز ${kind.label}ِ قبلی را نشان می‌دهد؛ به پشتیبانی پیام بده.',
+        style: const TextStyle(fontFamily: 'Estedad'),
+      ),
+      backgroundColor: saved ? AppColor.success : AppColor.danger,
+    ));
+  }
+
   Future<void> _submit() async {
     if (!_formKey.currentState!.validate()) return;
     setState(() => _loading = true);
 
-    final email = _emailController.text.trim();
-    final mobile = _mobileController.text.trim();
-    final emailChanged = email != _serverEmail;
-    final mobileChanged = mobile != _serverMobile;
-
     final Map<String, dynamic> data = {
       'first_name': _firstNameController.text.trim(),
       'last_name': _lastNameController.text.trim(),
-      // فقط در صورت تغییر ارسال می‌شوند، وگرنه سرور خطای «تکراری» می‌دهد
-      if (emailChanged) 'email': email,
-      if (mobileChanged) 'mobile_number': mobile,
       if (_birthDateController.text.trim().isNotEmpty)
         'birth_date': _birthDateController.text.trim(),
       if (_gender != null) 'gender': _gender,
@@ -631,13 +639,6 @@ class _ProfileCompletionFormState extends State<_ProfileCompletionForm> {
         ),
       );
       await _fetchProfile();
-      if (!mounted) return;
-      // ایمیل/موبایل تازه باید تأیید شوند؛ کاربر مستقیم به صفحه‌ی کد می‌رود
-      if (emailChanged && email.isNotEmpty && !_isEmailVerified) {
-        _navigateToOtpVerification(destination: email, isEmail: true);
-      } else if (mobileChanged && mobile.isNotEmpty && !_isMobileVerified) {
-        _navigateToOtpVerification(destination: mobile, isEmail: false);
-      }
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -673,6 +674,65 @@ class _ProfileCompletionFormState extends State<_ProfileCompletionForm> {
         ),
       );
 
+  /// موبایل/ایمیل: مقدارِ ثبت‌شده، وضعیتِ تأیید و دکمه‌ی تغییر.
+  Widget _contactRow(ContactKind kind, {required bool verified}) {
+    final value = _current(kind);
+    final bool empty = value.isEmpty;
+    const actionStyle = TextStyle(
+        fontFamily: 'Estedad',
+        fontSize: 12.5,
+        fontWeight: FontWeight.w700,
+        color: AppColor.goldEnd);
+    return InputDecorator(
+      decoration: _dec(kind.label).copyWith(
+          contentPadding: const EdgeInsetsDirectional.fromSTEB(12, 6, 4, 6)),
+      child: Row(
+        children: [
+          Expanded(
+            child: Row(
+              children: [
+                Flexible(
+                  child: Text(
+                    empty ? 'ثبت نشده' : value,
+                    textDirection: empty ? null : TextDirection.ltr,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                        fontFamily: 'Estedad',
+                        fontSize: 14,
+                        color: empty
+                            ? AppColor.onSurfaceVariant
+                            : AppColor.onSurface),
+                  ),
+                ),
+                // تیکِ سبز کنارِ جای خالی معنا ندارد؛ وضعیت فقط برای مقدارِ
+                // ثبت‌شده
+                if (!empty) ...[
+                  const SizedBox(width: 6),
+                  Icon(
+                    verified ? Icons.check_circle : Icons.error_outline,
+                    semanticLabel: verified ? 'تأیید شده' : 'تأیید نشده',
+                    color: verified ? AppColor.successDark : AppColor.danger,
+                    size: 18,
+                  ),
+                ],
+              ],
+            ),
+          ),
+          if (!empty && !verified)
+            TextButton(
+              onPressed: () => _navigateToOtpVerification(
+                  destination: value, isEmail: kind == ContactKind.email),
+              child: const Text('تأیید', style: actionStyle),
+            ),
+          TextButton(
+            onPressed: () => _changeContact(kind),
+            child: Text(empty ? 'افزودن' : 'تغییر', style: actionStyle),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return _loading
@@ -682,7 +742,7 @@ class _ProfileCompletionFormState extends State<_ProfileCompletionForm> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text("تکمیل اطلاعات کاربری",
+                Text("اطلاعات کاربری",
                     style: TextStyle(
                         fontFamily: 'Estedad',
                         fontWeight: FontWeight.bold,
@@ -715,70 +775,9 @@ class _ProfileCompletionFormState extends State<_ProfileCompletionForm> {
                   ],
                 ),
                 SizedBox(height: 12),
-                // Email Field with Verification Status
-                TextFormField(
-                  controller: _emailController,
-                  keyboardType: TextInputType.emailAddress,
-                  style: const TextStyle(fontFamily: 'Estedad', color: AppColor.onSurface),
-                  decoration: _dec(
-                    'ایمیل',
-                    suffixIcon: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(
-                          _isEmailVerified ? Icons.check_circle : Icons.cancel,
-                          color: _isEmailVerified ? AppColor.successDark : Colors.red,
-                          size: 20,
-                        ),
-                        if (!_isEmailVerified &&
-                            _emailController.text.isNotEmpty)
-                          TextButton(
-                            onPressed: () => _navigateToOtpVerification(
-                              destination: _emailController.text,
-                              isEmail: true,
-                            ),
-                            child: Text('تأیید',
-                                style: TextStyle(fontFamily: 'Estedad', fontSize: 12, color: AppColor.goldEnd)),
-                          ),
-                      ],
-                    ),
-                  ),
-                  validator: (val) =>
-                      val == null || val.isEmpty ? 'ایمیل را وارد کنید' : null,
-                ),
-                SizedBox(height: 12),
-                // Phone Field with Verification Status
-                TextFormField(
-                  controller: _mobileController,
-                  keyboardType: TextInputType.phone,
-                  style: const TextStyle(fontFamily: 'Estedad', color: AppColor.onSurface),
-                  decoration: _dec(
-                    'شماره موبایل',
-                    suffixIcon: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(
-                          _isMobileVerified ? Icons.check_circle : Icons.cancel,
-                          color: _isMobileVerified ? AppColor.successDark : Colors.red,
-                          size: 20,
-                        ),
-                        if (!_isMobileVerified &&
-                            _mobileController.text.isNotEmpty)
-                          TextButton(
-                            onPressed: () => _navigateToOtpVerification(
-                              destination: _mobileController.text,
-                              isEmail: false,
-                            ),
-                            child: Text('تأیید',
-                                style: TextStyle(fontFamily: 'Estedad', fontSize: 12, color: AppColor.goldEnd)),
-                          ),
-                      ],
-                    ),
-                  ),
-                  validator: (val) => val == null || val.isEmpty
-                      ? 'شماره موبایل را وارد کنید'
-                      : null,
-                ),
+                _contactRow(ContactKind.mobile, verified: _isMobileVerified),
+                const SizedBox(height: 12),
+                _contactRow(ContactKind.email, verified: _isEmailVerified),
                 SizedBox(height: 18),
                 SizedBox(
                   width: double.infinity,

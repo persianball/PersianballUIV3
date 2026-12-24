@@ -9,6 +9,7 @@ import 'package:persian_ball/constant/app_color.dart';
 import 'package:persian_ball/constant/app_text_styles.dart';
 import 'package:persian_ball/models/ProductModel.dart';
 import 'package:persian_ball/services/catalog_service.dart';
+import 'package:persian_ball/services/product_service.dart';
 import 'package:persian_ball/utils/ThousandsFormatter.dart';
 import 'package:persian_ball/services/analytics_service.dart';
 import 'package:persian_ball/views/widgets/app_network_image.dart';
@@ -77,6 +78,9 @@ class _CatalogPageState extends State<CatalogPage> {
       });
       AnalyticsService.viewItemList(
           listName: 'catalog', count: products.length);
+      final filled = await ProductService.fillMissingPrices(products);
+      if (!mounted || identical(filled, products)) return;
+      setState(() => _all = filled);
     } catch (e) {
       setState(() {
         _error = 'دریافت محصولات ناموفق بود';

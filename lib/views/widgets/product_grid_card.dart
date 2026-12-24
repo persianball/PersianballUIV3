@@ -164,7 +164,7 @@ class ProductGridCard extends StatelessWidget {
                       Text(
                         original > 0
                             ? thousandSeparator(finalPrice)
-                            : 'مشاهده',
+                            : 'استعلام',
                         style: TextStyle(
                           fontFamily: 'Estedad',
                           fontSize: original > 0 ? 13 : 11,
@@ -200,9 +200,12 @@ class ProductGridCard extends StatelessWidget {
                     shape: AppShapes.pill,
                     padding: const EdgeInsets.symmetric(vertical: 8),
                   ),
-                  child: const Text(
-                    'افزودن به سبد',
-                    style: TextStyle(
+                  child: Text(
+                    // بی‌قیمت را نمی‌شود خرید؛ دکمه فقط صفحه‌اش را باز می‌کند
+                    (product.price ?? 0) > 0
+                        ? 'افزودن به سبد'
+                        : 'مشاهده‌ی محصول',
+                    style: const TextStyle(
                       fontFamily: 'Estedad',
                       fontSize: 11,
                       fontWeight: FontWeight.w700,

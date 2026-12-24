@@ -32,6 +32,31 @@ class _AddressSelectionPageState extends State<AddressSelectionPage> {
     context.read<AddressBloc>().add(LoadAddresses(context));
   }
 
+  /// شناسه‌ی آدرس‌هایی که در آخرین لیست بودند
+  Set<int>? _knownIds;
+
+  /// آدرس لازم نیست دستی انتخاب شود: اگر انتخابِ معتبری نیست، آدرسِ
+  /// پیش‌فرض (یا اولی) انتخاب می‌شود و آدرسی که همین حالا اضافه شد جای قبلی
+  /// را می‌گیرد. انتخابِ خودِ کاربر با تازه‌شدنِ لیست عوض نمی‌شود.
+  void _syncSelection(List<AddressModel> list) {
+    final ids = list.map((a) => a.id).whereType<int>().toList();
+    final known = _knownIds;
+    _knownIds = ids.toSet();
+    if (known != null) {
+      final added = ids.where((id) => !known.contains(id)).toList();
+      if (added.length == 1) {
+        selectedAddressId = added.single;
+        return;
+      }
+    }
+    if (ids.contains(selectedAddressId)) return;
+    selectedAddressId = list
+            .where((a) => a.defaultAddress == true && a.id != null)
+            .firstOrNull
+            ?.id ??
+        ids.firstOrNull;
+  }
+
   /// همان پوسته‌ی سبد خرید (قدمِ قبلیِ همین جریان)، تا رفتن از سبد به آدرس
   /// و بعد خلاصه‌ی سفارش پرش نداشته باشد.
   static const double _desktopMaxWidth = 1080;
@@ -72,6 +97,7 @@ class _AddressSelectionPageState extends State<AddressSelectionPage> {
               return const Center(child: CircularProgressIndicator(color: AppColor.goldEnd));
             }
             if (state is AddressLoaded) {
+              _syncSelection(state.list);
               return desktop
                   ? _desktopBody(state.list)
                   : _mobileBody(state.list);

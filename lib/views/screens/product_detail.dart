@@ -29,6 +29,8 @@ import 'package:persian_ball/views/widgets/shoe_size_guide.dart';
 import 'package:persian_ball/views/widgets/variant_swatch_picker.dart';
 import 'package:persian_ball/views/widgets/liquid_reveal.dart';
 import 'package:persian_ball/constant/shoe_size_chart.dart';
+import 'package:persian_ball/constant/apparel_size_chart.dart';
+import 'package:persian_ball/views/widgets/apparel_size_guide.dart';
 import 'package:persian_ball/views/widgets/shimmer.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../bloc/cart/cart_bloc.dart';
@@ -37,17 +39,41 @@ import '../../bloc/product_detail/product_detail_event.dart';
 import '../../bloc/product_detail/product_detail_state.dart';
 import '../widgets/similar_product_card.dart';
 
-class ProductDetailPage extends StatefulWidget {
+/// هر صفحه‌ی محصول بلاک‌های خودش را دارد.
+///
+/// پیش‌تر هر دو بلاک سراسری بودند و رنگ/سایزِ انتخاب‌شده‌ی محصولِ قبلی روی
+/// محصولِ بعدی می‌ماند: صفحه‌ی تی‌شرت (که سایز ندارد و انتخابِ تازه‌ای
+/// نمی‌فرستاد) عکس، سایز و قیمتِ کفش را نشان می‌داد و همان کفش را به سبد
+/// می‌افزود؛ برای محصول‌های دیگر هم عکسِ قبلی یک لحظه دیده می‌شد.
+class ProductDetailPage extends StatelessWidget {
   final int productId;
 
-  const ProductDetailPage({Key? key, required this.productId})
-      : super(key: key);
+  const ProductDetailPage({super.key, required this.productId});
 
   @override
-  State<ProductDetailPage> createState() => _ProductDetailPageState();
+  Widget build(BuildContext context) {
+    return MultiBlocProvider(
+      providers: [
+        BlocProvider(create: (_) => ProductDetailBloc()),
+        BlocProvider(create: (_) => ProductDetailVariantBloc()),
+      ],
+      child: ProductDetailView(productId: productId),
+    );
+  }
 }
 
-class _ProductDetailPageState extends State<ProductDetailPage>
+/// محتوای صفحه؛ [ProductDetailBloc] و [ProductDetailVariantBloc] را از بالای
+/// خودش می‌گیرد.
+class ProductDetailView extends StatefulWidget {
+  final int productId;
+
+  const ProductDetailView({super.key, required this.productId});
+
+  @override
+  State<ProductDetailView> createState() => _ProductDetailViewState();
+}
+
+class _ProductDetailViewState extends State<ProductDetailView>
     with SingleTickerProviderStateMixin {
   /// اسلاید فعلی گالری تا با تعویض رنگ همان اسلاید حفظ شود
   int _carouselIndex = 0;
@@ -207,17 +233,16 @@ class _ProductDetailPageState extends State<ProductDetailPage>
       product.images.add(product.image!);
     }
 
-    if (product.variants.isEmpty || product.variants[0].sizeVariants.isEmpty) {
-      return;
-    }
-    final initialSize =
-        firstAvailableSizeVariant(product.variants[0].sizeVariants)!;
+    // رنگِ بی‌سایز هم انتخاب می‌شود (سایز null)؛ وگرنه صفحه برای همیشه روی
+    // اسکلت می‌ماند.
+    final initial = initialVariantOf(product.variants);
+    if (initial == null) return;
     // ارسال بعد از پایان فریم، تا در حین build رویداد فرستاده نشود
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       context
           .read<ProductDetailVariantBloc>()
-          .add(ChangeProductColorEvent(product.variants[0], initialSize));
+          .add(ChangeProductColorEvent(initial.$1, initial.$2));
     });
   }
 
@@ -476,14 +501,23 @@ class _ProductDetailPageState extends State<ProductDetailPage>
   /// پنل اطلاعات؛ onPressed دقیقاً همان منطق قبلی است.
   Widget _actionButtons(BuildContext context, ProductDetail product,
       ProductDetailState variantState) {
+    // سبد شناسه‌ی «رنگ + سایز» می‌خواهد. محصولی که سایزی برایش ثبت نشده
+    // چنین شناسه‌ای ندارد و فرستادنِ شناسه‌ی خودِ محصول ممکن است کالای
+    // دیگری را به سبد ببرد.
+    final bool orderable = _selectedSize(variantState) != null;
     return Row(
       children: [
         Expanded(
           child: GradientButton(
-            label: 'افزودن به سبد',
+            label: orderable ? 'افزودن به سبد' : 'فعلاً قابل سفارش نیست',
             height: 50,
-            icon: const Icon(Icons.add_shopping_cart_rounded),
-            onPressed: () => _openAddToCart(context, product, variantState),
+            enabled: orderable,
+            icon: orderable
+                ? const Icon(Icons.add_shopping_cart_rounded)
+                : null,
+            onPressed: orderable
+                ? () => _openAddToCart(context, product, variantState)
+                : null,
           ),
         ),
         const SizedBox(width: 10),
@@ -576,6 +610,49 @@ class _ProductDetailPageState extends State<ProductDetailPage>
         );
       },
     );
+  }
+
+  /// لینکِ «راهنمای سایز»: کفش و لباس هرکدام راهنمای خودشان را دارند و بقیه‌ی
+  /// محصول‌ها (مثلاً توپِ سایز ۵) هیچ‌کدام.
+  Widget? _sizeGuideLink(
+      ProductDetail product, ProductVariant variant, SizeVariant? size) {
+    final sizes = variant.sizeVariants.map((s) => s.size);
+    final availability = {
+      for (final sv in variant.sizeVariants) sv.size.trim(): sv.inStock,
+    };
+    void pick(String label) {
+      final found = variant.sizeVariants
+          .where((sv) => sv.size.trim() == label)
+          .firstOrNull;
+      if (found == null) return;
+      context
+          .read<ProductDetailVariantBloc>()
+          .add(ChangeProductColorEvent(variant, found));
+    }
+
+    if (ShoeSizeChart.appliesTo(
+        categoryName: product.category.nameFarsi,
+        productName: product.nameFarsi,
+        sizes: sizes)) {
+      return _SizeGuideLink(
+        onTap: () => showShoeSizeGuide(context,
+            availability: availability,
+            selectedSize: size?.size.trim(),
+            onPick: pick),
+      );
+    }
+    if (ApparelSizeChart.appliesTo(
+        categoryName: product.category.nameFarsi,
+        productName: product.nameFarsi,
+        sizes: sizes)) {
+      return _SizeGuideLink(
+        onTap: () => showApparelSizeGuide(context,
+            availability: availability,
+            selectedSize: size?.size.trim(),
+            onPick: pick),
+      );
+    }
+    return null;
   }
 
   /// تصاویر گالری: تصاویر خودِ واریانت، و اگر واریانت تصویری نداشت (مثل
@@ -919,7 +996,7 @@ class _ProductDetailPageState extends State<ProductDetailPage>
             ? AppColor.danger
             : (size.isLowStock ? AppColor.warning : AppColor.success));
     final String stockLabel = size == null
-        ? 'برای اطلاع از موجودی تماس بگیرید'
+        ? 'برای اطلاع از موجودی به پشتیبانی پیام دهید'
         : (!size.inStock
             ? 'ناموجود'
             : (size.isLowStock
@@ -1063,30 +1140,9 @@ class _ProductDetailPageState extends State<ProductDetailPage>
                       ),
                     ),
                     const Spacer(),
-                    if (ShoeSizeChart.appliesTo(
-                      categoryName: product.category.nameFarsi,
-                      productName: product.nameFarsi,
-                      sizes: variant.sizeVariants.map((s) => s.size),
-                    ))
-                      _SizeGuideLink(
-                        onTap: () => showShoeSizeGuide(
-                          context,
-                          availability: {
-                            for (final sv in variant.sizeVariants)
-                              sv.size.trim(): sv.inStock,
-                          },
-                          selectedSize: size?.size.trim(),
-                          onPick: (eu) {
-                            final pick = variant.sizeVariants
-                                .where((sv) => sv.size.trim() == eu)
-                                .firstOrNull;
-                            if (pick == null) return;
-                            context
-                                .read<ProductDetailVariantBloc>()
-                                .add(ChangeProductColorEvent(variant, pick));
-                          },
-                        ),
-                      ),
+                    if (_sizeGuideLink(product, variant, size)
+                        case final link?)
+                      link,
                   ],
                 ),
                 const SizedBox(height: 10),

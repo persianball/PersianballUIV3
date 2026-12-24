@@ -31,6 +31,22 @@ class Product {
     required this.similarProducts,
   });
 
+  /// همین محصول با قیمتِ داده‌شده.
+  Product withPrice(int price, int? discountPercentage) => Product(
+        id: id,
+        image: image,
+        price: price,
+        discountPercentage: discountPercentage,
+        category: category,
+        nameFarsi: nameFarsi,
+        nameEnglish: nameEnglish,
+        description: description,
+        published: published,
+        createdAt: createdAt,
+        images: images,
+        similarProducts: similarProducts,
+      );
+
   factory Product.fromJson(Map<String, dynamic> json) {
     return Product(
       id: json['id'],
@@ -200,6 +216,15 @@ SizeVariant? firstAvailableSizeVariant(List<SizeVariant> sizes) {
   return sizes.first;
 }
 
+/// رنگ و سایزی که صفحه‌ی محصول با آن باز می‌شود: اولین رنگی که سایزِ موجود
+/// دارد. اگر هیچ رنگی موجود نبود، رنگِ اول.
+(ProductVariant, SizeVariant?)? initialVariantOf(List<ProductVariant> variants) {
+  if (variants.isEmpty) return null;
+  final v = variants.firstWhere((v) => v.sizeVariants.any((s) => s.inStock),
+      orElse: () => variants.first);
+  return (v, firstAvailableSizeVariant(v.sizeVariants));
+}
+
 class ProductVariant {
   final String? image;
   final String? color;
@@ -226,15 +251,16 @@ class ProductVariant {
   });
 
   factory ProductVariant.fromJson(Map<String, dynamic> json) {
+    final bool active = json['is_active'] ?? true;
     return ProductVariant(
       image: json['image'],
       color: json['color'],
       colorRgb: json['color_rgb'],
       productName: json['product_name'],
       id: requireInt(json['id'], 'product_variant.id'),
-      isActive: json['is_active'] ?? true,
+      isActive: active,
       sizeVariants: (json['size_variants'] as List? ?? const [])
-          .map((v) => SizeVariant.fromJson(v))
+          .map((v) => SizeVariant.fromJson(v, colorActive: active))
           .toList(),
       icon: json['icon'],
       video: json['video'],
@@ -252,26 +278,32 @@ class SizeVariant {
   /// موجودی انبار این سایز (فیلد count در API)
   final int count;
 
+  /// در پنلِ ادمین فعال است؟ سایزِ خاموش حتی با موجودی هم فروخته نمی‌شود.
+  final bool isActive;
+
   SizeVariant({
     required this.id,
     required this.size,
     required this.discountPercentage,
     required this.price,
     this.count = 0,
+    this.isActive = true,
   });
 
-  bool get inStock => count > 0;
+  bool get inStock => isActive && count > 0;
 
   /// موجودی کم: برای ایجاد حس فوریت و شفافیت با کاربر
-  bool get isLowStock => count > 0 && count <= 3;
+  bool get isLowStock => inStock && count <= 3;
 
-  factory SizeVariant.fromJson(Map<String, dynamic> json) {
+  factory SizeVariant.fromJson(Map<String, dynamic> json,
+      {bool colorActive = true}) {
     return SizeVariant(
       id: requireInt(json['id'], 'size_variant.id'),
       size: json['size'],
       discountPercentage: asInt(json['discount_percentage']),
       price: asInt(json['price']) ?? 0,
       count: asInt(json['count']) ?? 0,
+      isActive: colorActive && (json['is_active'] ?? true),
     );
   }
 }

@@ -24,6 +24,49 @@ class ProductService {
     }
   }
 
+  /// قیمتِ محصول‌هایی را که لیست بدونِ قیمت داده از جزییاتشان پر می‌کند.
+  ///
+  /// بک‌اند برای بعضی محصول‌ها (مثلاً «کفش فلو») در لیست price را null می‌دهد
+  /// ولی در جزییات قیمت دارد، و کارت به‌جای قیمت «مشاهده» نشان می‌داد. وقتی
+  /// لیست درست شود این تابع خودبه‌خود هیچ درخواستی نمی‌فرستد. خطای یک محصول
+  /// فقط همان را بی‌قیمت می‌گذارد. اگر چیزی عوض نشد همان لیست برمی‌گردد.
+  static Future<List<Product>> fillMissingPrices(
+    List<Product> products, {
+    Future<ProductDetail> Function(int id)? loadDetail,
+  }) async {
+    final load = loadDetail ?? fetchProductDetail;
+    final found = <int, (int, int?)>{};
+    await Future.wait([
+      for (final p in products)
+        if ((p.price ?? 0) <= 0)
+          () async {
+            try {
+              final d = await load(p.id);
+              // همان سایزی که صفحه‌ی محصول با آن باز می‌شود، تا قیمتِ کارت
+              // و صفحه یکی باشد؛ price خودِ محصول ممکن است مالِ سایزی
+              // خاموش باشد.
+              final size = initialVariantOf(d.variants)?.$2;
+              final price = size?.price ?? d.price ?? 0;
+              if (price > 0) {
+                found[p.id] = (
+                  price,
+                  size == null ? d.discountPercentage : size.discountPercentage
+                );
+              }
+            } catch (_) {
+              // بدونِ قیمت می‌ماند
+            }
+          }(),
+    ]);
+    if (found.isEmpty) return products;
+    return [
+      for (final p in products)
+        found.containsKey(p.id)
+            ? p.withPrice(found[p.id]!.$1, found[p.id]!.$2)
+            : p,
+    ];
+  }
+
   static final TimedCache<int, ProductDetail> _detailCache = TimedCache();
 
   static ProductDetail? cachedProductDetail(int productId) =>

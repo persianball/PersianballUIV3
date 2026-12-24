@@ -34,6 +34,11 @@ class _CoursesPageState extends State<CoursesPage> with TickerProviderStateMixin
   String? _nextUrl;
   final ScrollController _controller = ScrollController();
 
+  /// کلاس‌های حضوری؛ قبلاً هیچ جای اپ دیده نمی‌شدند.
+  List<Course> _classes = const [];
+  bool _classesLoading = true;
+  String? _classesError;
+
   MyCoursesResponse? _userCourses;
   bool _userLoading = false;
   String? _userError;
@@ -46,9 +51,10 @@ class _CoursesPageState extends State<CoursesPage> with TickerProviderStateMixin
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(length: 2, vsync: this);
+    _tabController = TabController(length: 3, vsync: this);
     _fetch();
     _fetchSuperCourses();
+    _fetchClasses();
     _fetchUserCourses();
     _controller.addListener(_onScroll);
     // این صفحه در FadeIndexedStack (page_switcher) زنده نگه داشته می‌شود،
@@ -97,6 +103,90 @@ class _CoursesPageState extends State<CoursesPage> with TickerProviderStateMixin
         _loading = false;
       });
     }
+  }
+
+  Future<void> _fetchClasses() async {
+    try {
+      final all = <Course>[];
+      String? next;
+      // کلاس‌ها کم‌اند؛ همه‌ی صفحه‌ها یک‌جا خوانده می‌شود (با سقفِ ایمنی)
+      for (int page = 0; page < 5; page++) {
+        final res = await CourseService.fetchCourses(
+            nextPageUrl: next, category: CourseService.classCategory);
+        all.addAll(res.results);
+        next = res.next;
+        if (next == null || next.isEmpty) break;
+      }
+      if (!mounted) return;
+      setState(() {
+        _classes = all;
+        _classesError = null;
+        _classesLoading = false;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _classesError = 'کلاس‌ها دریافت نشد؛ صفحه را به پایین بکش تا دوباره تلاش شود.';
+        _classesLoading = false;
+      });
+    }
+  }
+
+  /// تبِ «کلاس‌ها»: همان کارتِ دوره، بدونِ اسلایدر و مسیرها.
+  Widget _classesTab() {
+    final bool desktop = AppBreakpoints.isDesktop(context);
+    if (_classesLoading) return _CoursesSkeleton(isDesktop: desktop);
+    Widget card(int i, {bool inGrid = false}) {
+      final c = _classes[i];
+      return _CourseCard(
+        course: c,
+        imageUrl: _abs(c.image),
+        inGrid: inGrid,
+        onTap: () =>
+            Navigator.of(context).pushNamed('/course/${c.id}', arguments: c),
+      );
+    }
+
+    final Widget list;
+    if (_classesError != null || _classes.isEmpty) {
+      list = ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.fromLTRB(24, 120, 24, 110),
+        children: [
+          Text(
+            _classesError ?? 'فعلاً کلاسی برای ثبت‌نام باز نیست.',
+            textAlign: TextAlign.center,
+            style: const TextStyle(
+                fontFamily: 'Estedad', color: AppColor.onSurfaceVariant),
+          ),
+        ],
+      );
+    } else if (desktop) {
+      final double screenW = MediaQuery.of(context).size.width;
+      final double side = ((screenW - AppBreakpoints.contentMaxWidth) / 2)
+          .clamp(AppBreakpoints.gutter(context), double.infinity);
+      list = GridView.builder(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: EdgeInsets.fromLTRB(side, 24, side, 110),
+        gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+          crossAxisCount: screenW - side * 2 >= 980 ? 3 : 2,
+          crossAxisSpacing: 20,
+          mainAxisSpacing: 20,
+          mainAxisExtent: 364,
+        ),
+        itemCount: _classes.length,
+        itemBuilder: (_, i) => _HoverLift(child: card(i, inGrid: true)),
+      );
+    } else {
+      list = ListView.builder(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.only(top: 4, bottom: 110),
+        itemCount: _classes.length,
+        itemBuilder: (_, i) => card(i),
+      );
+    }
+    return RefreshIndicator(
+        color: AppColor.goldEnd, onRefresh: _fetchClasses, child: list);
   }
 
   Future<void> _fetchSuperCourses() async {
@@ -227,6 +317,7 @@ class _CoursesPageState extends State<CoursesPage> with TickerProviderStateMixin
       unselectedLabelStyle: const TextStyle(fontFamily: 'Estedad'),
       tabs: [
         Tab(text: 'همه دوره‌ها'),
+        Tab(text: 'کلاس‌ها'),
         Tab(text: 'دوره‌های من'),
       ],
     );
@@ -391,7 +482,9 @@ class _CoursesPageState extends State<CoursesPage> with TickerProviderStateMixin
                                 },
                               ),
                       ),
-            // Tab 2: User Courses
+            // Tab 2: Classes
+            _classesTab(),
+            // Tab 3: User Courses
             _needLogin
                 ? _loginRequiredView()
                 : _userLoading

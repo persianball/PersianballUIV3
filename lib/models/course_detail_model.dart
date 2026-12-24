@@ -1,4 +1,5 @@
 import 'package:persian_ball/models/super_course.dart';
+import 'package:persian_ball/utils/week_name.dart';
 
 // lib/models/course_detail_model.dart
 
@@ -74,20 +75,37 @@ class CourseWeekGroup {
 
   const CourseWeekGroup({required this.weekNumber, required this.groups});
 
-  /// «هفته ۳»، یا عنوانِ خاصِ هفته اگر داشته باشد.
+  /// نامِ خودِ هفته («دوره هنر سر توپ - هفته اول»)؛ «هفته ۳» فقط وقتی که
+  /// هفته نامی ندارد یا چند گروهِ نام‌دار داخلش هست.
+  ///
+  /// دوره‌ی جامع از چند دوره ساخته شده و «هفته ۱ تا ۳۰» نشان نمی‌داد هر بخش
+  /// مالِ کدام دوره است.
   String get title {
     final t = groups.isEmpty ? null : groups.first.title?.trim();
-    return (t == null || t.isEmpty) ? 'هفته $weekNumber' : t;
+    if (t != null && t.isNotEmpty) return t;
+    return name?.full ?? 'هفته $weekNumber';
+  }
+
+  /// نامِ تک‌گروهِ هفته؛ null وقتی نام ندارد یا چند گروه دارد.
+  WeekName? get name =>
+      groups.length == 1 ? WeekName.parse(groups.first.weekName) : null;
+
+  /// تصویرِ هفته: کاورِ اولین ویدیویی که کاور دارد.
+  String? get thumbnail {
+    for (final s in allSections) {
+      final t = (s.videoThumbnail ?? '').trim();
+      if (t.isNotEmpty) return t;
+    }
+    return null;
   }
 
   /// همه‌ی ویدیوهای هفته، بدون توجه به گروه (برای شمارش و ایندکسِ پیوسته).
   List<CourseWeekSectionItem> get allSections =>
       [for (final g in groups) ...g.sections];
 
-  /// وقتی هفته فقط یک گروه دارد، لایه‌ی گروه چیزی به کاربر اضافه نمی‌کند.
-  bool get hasNamedGroups =>
-      groups.length > 1 ||
-      (groups.length == 1 && (groups.first.weekName ?? '').trim().isNotEmpty);
+  /// وقتی هفته فقط یک گروه دارد نامِ گروه همان عنوانِ هفته است و دوباره
+  /// نوشتنش داخلِ کارت چیزی به کاربر اضافه نمی‌کند.
+  bool get hasNamedGroups => groups.length > 1;
 
   /// گروه‌بندیِ لیستِ تختِ بک‌اند بر اساس `week_number`، با حفظ ترتیب.
   static List<CourseWeekGroup> groupByWeek(List<CourseWeek> weeks) {
@@ -191,6 +209,16 @@ class CourseTimeAndLocationItem {
     required this.capacity,
   });
 
+  /// هدیه‌ی واقعی. بک‌اند گزینه‌ی «بدون فلش» را هم به‌شکلِ یک محصولِ هدیه
+  /// می‌فرستد؛ نوشتنِ «هدیه: بدون فلش» بی‌معنی است.
+  CourseGiftProduct? get realGift =>
+      (giftProduct?.name.startsWith('بدون') ?? true) ? null : giftProduct;
+
+  /// «همراه با فلش»، «بدون فلش» یا «فقط دوره»
+  String get giftLabel => realGift != null
+      ? 'همراه با ${realGift!.name}'
+      : giftProduct?.name ?? 'فقط دوره';
+
   /// دوره‌ی حضوری زمان یا مکان دارد؛ دوره‌های آنلاین هیچ‌کدام را ندارند.
   bool get hasSchedule => location != null || time != null;
 
@@ -269,6 +297,15 @@ class CourseDetailResponse {
   /// مسیرهای آموزشی (سوپرکورس‌هایی) که این دوره عضوشان است.
   final List<SuperCourseRef> superCourses;
 
+  /// شناسه‌ی دسته‌بندی؛ دوره و کلاس فقط از روی همین جدا می‌شوند.
+  final int? categoryId;
+
+  /// کلاس زمان و مکانِ برگزاری دارد؛ دوره ندارد و فقط پشتیبان و هدیه دارد.
+  bool get isClass => categoryId == classCategoryId;
+
+  /// دسته‌ی «کلاس ها» در بک‌اند
+  static const int classCategoryId = 4;
+
   CourseDetailResponse({
     required this.id,
     required this.sectionCount,
@@ -280,6 +317,7 @@ class CourseDetailResponse {
     required this.courseDuration,
     required this.detail,
     this.superCourses = const [],
+    this.categoryId,
   });
 
   factory CourseDetailResponse.fromJson(Map<String, dynamic> json) {
@@ -294,6 +332,9 @@ class CourseDetailResponse {
       courseDuration: json['course_duration'] is int ? json['course_duration'] : int.tryParse('${json['course_duration']}') ?? 0,
       detail: CourseDetailInner.fromJson(json['detail'] as Map<String, dynamic>),
       superCourses: SuperCourseRef.listFrom(json['super_courses']),
+      categoryId: json['category'] is Map
+          ? int.tryParse('${json['category']['id']}')
+          : int.tryParse('${json['category']}'),
     );
   }
 }

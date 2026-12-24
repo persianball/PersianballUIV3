@@ -168,7 +168,7 @@ class _AddCourseToCartModalState extends State<AddCourseToCartModal> {
                           if (widget.courseItem.giftProduct != null)
                             PillTag(
                               label:
-                                  'هدیه: ${widget.courseItem.giftProduct!.name}',
+                                  widget.courseItem.giftLabel,
                               icon: Icons.card_giftcard_rounded,
                               color: AppColor.warning,
                               dense: true,
