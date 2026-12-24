@@ -4,12 +4,21 @@ import 'package:persian_ball/constant/app_breakpoints.dart';
 import 'package:persian_ball/constant/app_shapes.dart';
 import 'package:persian_ball/constant/app_color.dart';
 import 'package:persian_ball/services/account_service.dart';
+import 'package:persian_ball/utils/digits.dart';
 import 'package:persian_ball/views/widgets/page_container.dart';
 import 'package:persian_ball/views/widgets/auth_background.dart';
 
-/// بازیابی رمز عبور در دو مرحله: ارسال کد و ثبت رمز جدید
+enum _Step { destination, code, password }
+
+/// بازیابی رمز عبور در سه مرحله: ارسال کد، تأیید کد و ثبت رمز جدید.
+///
+/// تأییدِ کد جدا از ثبتِ رمز است تا اگر سرور رمز را نپذیرفت، کدِ مصرف‌شده
+/// دوباره فرستاده نشود.
 class ForgotPasswordPage extends StatefulWidget {
-  const ForgotPasswordPage({super.key});
+  const ForgotPasswordPage({super.key, this.service});
+
+  /// برای تست
+  final AccountService? service;
 
   @override
   State<ForgotPasswordPage> createState() => _ForgotPasswordPageState();
@@ -20,7 +29,8 @@ class _ForgotPasswordPageState extends State<ForgotPasswordPage> {
   final _codeCtrl = TextEditingController();
   final _passCtrl = TextEditingController();
 
-  bool _codeSent = false;
+  late final _service = widget.service ?? AccountService();
+  _Step _step = _Step.destination;
   bool _busy = false;
 
   @override
@@ -36,28 +46,23 @@ class _ForgotPasswordPageState extends State<ForgotPasswordPage> {
             content: Text(m, style: const TextStyle(fontFamily: 'Estedad'))),
       );
 
-  Future<void> _sendCode() async {
+  Future<void> _submit() async {
     setState(() => _busy = true);
-    final r = await AccountService.requestPasswordReset(_destCtrl.text);
+    final r = await switch (_step) {
+      _Step.destination => _service.requestPasswordReset(_destCtrl.text),
+      _Step.code => _service.verifyResetCode(
+          destination: _destCtrl.text, code: _codeCtrl.text),
+      _Step.password => _service.setNewPassword(
+          destination: _destCtrl.text, newPassword: _passCtrl.text),
+    };
     if (!mounted) return;
+    final finished = r.success && _step == _Step.password;
     setState(() {
       _busy = false;
-      if (r.success) _codeSent = true;
+      if (r.success && !finished) _step = _Step.values[_step.index + 1];
     });
     _snack(r.message);
-  }
-
-  Future<void> _confirm() async {
-    setState(() => _busy = true);
-    final r = await AccountService.confirmPasswordReset(
-      destination: _destCtrl.text,
-      code: _codeCtrl.text,
-      newPassword: _passCtrl.text,
-    );
-    if (!mounted) return;
-    setState(() => _busy = false);
-    _snack(r.message);
-    if (r.success) Navigator.of(context).pop();
+    if (finished) Navigator.of(context).pop();
   }
 
   @override
@@ -129,9 +134,12 @@ class _ForgotPasswordPageState extends State<ForgotPasswordPage> {
   List<Widget> _formChildren(BuildContext context) {
     return [
                 Text(
-                  _codeSent
-                      ? 'کد ارسال‌شده و رمز جدید خود را وارد کنید'
-                      : 'ایمیل یا شماره موبایل حساب خود را وارد کنید تا کد بازیابی ارسال شود',
+                  switch (_step) {
+                    _Step.destination =>
+                      'ایمیل یا شماره موبایل حساب خود را وارد کنید تا کد بازیابی ارسال شود',
+                    _Step.code => 'کد ارسال‌شده را وارد کنید',
+                    _Step.password => 'رمز جدید خود را وارد کنید',
+                  },
                   style: TextStyle(
                       fontFamily: 'Estedad',
                       fontSize: 13,
@@ -141,7 +149,7 @@ class _ForgotPasswordPageState extends State<ForgotPasswordPage> {
                 const SizedBox(height: 16),
                 TextField(
                   controller: _destCtrl,
-                  enabled: !_codeSent,
+                  enabled: !_busy && _step == _Step.destination,
                   style: const TextStyle(fontFamily: 'Estedad', color: AppColor.onSurface),
                   decoration: InputDecoration(
                     labelText: 'ایمیل یا شماره موبایل',
@@ -163,10 +171,12 @@ class _ForgotPasswordPageState extends State<ForgotPasswordPage> {
                     ),
                   ),
                 ),
-                if (_codeSent) ...[
+                if (_step != _Step.destination) ...[
                   const SizedBox(height: 12),
                   TextField(
                     controller: _codeCtrl,
+                    enabled: !_busy && _step == _Step.code,
+                    inputFormatters: const [EnglishDigitsFormatter()],
                     keyboardType: TextInputType.number,
                     style: const TextStyle(fontFamily: 'Estedad', color: AppColor.onSurface),
                     decoration: InputDecoration(
@@ -189,6 +199,8 @@ class _ForgotPasswordPageState extends State<ForgotPasswordPage> {
                       ),
                     ),
                   ),
+                ],
+                if (_step == _Step.password) ...[
                   const SizedBox(height: 12),
                   TextField(
                     controller: _passCtrl,
@@ -219,14 +231,18 @@ class _ForgotPasswordPageState extends State<ForgotPasswordPage> {
                 SizedBox(
                   width: double.infinity,
                   child: ElevatedButton(
-                    onPressed:
-                        _busy ? null : (_codeSent ? _confirm : _sendCode),
+                    onPressed: _busy ? null : _submit,
                     style: ElevatedButton.styleFrom(
                       backgroundColor: AppColor.goldEnd,
                       padding: const EdgeInsets.symmetric(vertical: 14),
                       shape: AppShapes.pill,
                     ),
-                    child: Text(_codeSent ? 'ثبت رمز جدید' : 'ارسال کد بازیابی',
+                    child: Text(
+                        switch (_step) {
+                          _Step.destination => 'ارسال کد بازیابی',
+                          _Step.code => 'تأیید کد',
+                          _Step.password => 'ثبت رمز جدید',
+                        },
                         style: const TextStyle(
                             fontFamily: 'Estedad', color: AppColor.onGold)),
                   ),
