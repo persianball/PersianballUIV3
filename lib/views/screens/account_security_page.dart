@@ -7,13 +7,17 @@ import 'package:persian_ball/services/account_service.dart';
 
 /// تغییر رمز عبور و حذف حساب کاربری
 class AccountSecurityPage extends StatefulWidget {
-  const AccountSecurityPage({super.key});
+  const AccountSecurityPage({super.key, this.service});
+
+  /// برای تست
+  final AccountService? service;
 
   @override
   State<AccountSecurityPage> createState() => _AccountSecurityPageState();
 }
 
 class _AccountSecurityPageState extends State<AccountSecurityPage> {
+  late final _service = widget.service ?? AccountService();
   final _oldCtrl = TextEditingController();
   final _newCtrl = TextEditingController();
   final _repeatCtrl = TextEditingController();
@@ -46,7 +50,7 @@ class _AccountSecurityPageState extends State<AccountSecurityPage> {
       return;
     }
     setState(() => _busy = true);
-    final result = await AccountService.changePassword(
+    final result = await _service.changePassword(
       oldPassword: _oldCtrl.text,
       newPassword: _newCtrl.text,
     );
