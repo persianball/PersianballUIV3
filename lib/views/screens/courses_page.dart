@@ -20,6 +20,10 @@ import 'package:persian_ball/views/widgets/super_course_strip.dart';
 
 class CoursesPage extends StatefulWidget {
   const CoursesPage({super.key});
+
+  /// تبِ «کلاس‌ها» فعلاً پنهان است (۲۵ دسامبر ۲۰۲۶). برای برگرداندنش کافی
+  /// است true شود؛ صفحه‌ی خودِ هر کلاس با لینکِ مستقیم همچنان باز می‌شود.
+  static const bool showClasses = false;
   @override
   State<CoursesPage> createState() => _CoursesPageState();
 }
@@ -34,7 +38,7 @@ class _CoursesPageState extends State<CoursesPage> with TickerProviderStateMixin
   String? _nextUrl;
   final ScrollController _controller = ScrollController();
 
-  /// کلاس‌های حضوری؛ قبلاً هیچ جای اپ دیده نمی‌شدند.
+  /// کلاس‌های حضوری ([CoursesPage.showClasses])
   List<Course> _classes = const [];
   bool _classesLoading = true;
   String? _classesError;
@@ -51,10 +55,11 @@ class _CoursesPageState extends State<CoursesPage> with TickerProviderStateMixin
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(length: 3, vsync: this);
+    _tabController = TabController(
+        length: CoursesPage.showClasses ? 3 : 2, vsync: this);
     _fetch();
     _fetchSuperCourses();
-    _fetchClasses();
+    if (CoursesPage.showClasses) _fetchClasses();
     _fetchUserCourses();
     _controller.addListener(_onScroll);
     // این صفحه در FadeIndexedStack (page_switcher) زنده نگه داشته می‌شود،
@@ -317,7 +322,7 @@ class _CoursesPageState extends State<CoursesPage> with TickerProviderStateMixin
       unselectedLabelStyle: const TextStyle(fontFamily: 'Estedad'),
       tabs: [
         Tab(text: 'همه دوره‌ها'),
-        Tab(text: 'کلاس‌ها'),
+        if (CoursesPage.showClasses) Tab(text: 'کلاس‌ها'),
         Tab(text: 'دوره‌های من'),
       ],
     );
@@ -482,9 +487,9 @@ class _CoursesPageState extends State<CoursesPage> with TickerProviderStateMixin
                                 },
                               ),
                       ),
-            // Tab 2: Classes
-            _classesTab(),
-            // Tab 3: User Courses
+            // کلاس‌ها
+            if (CoursesPage.showClasses) _classesTab(),
+            // دوره‌های من
             _needLogin
                 ? _loginRequiredView()
                 : _userLoading
