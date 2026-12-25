@@ -24,7 +24,7 @@ String toEnglishDigits(String input) {
 /// فاصله و نویسه‌های نامرئی (نیم‌فاصله، نشانه‌های جهت) که با کپی از پیام‌رسان
 /// می‌آیند. بزرگی و کوچکیِ حروف دست نمی‌خورد.
 String normalizeCode(String input) => toEnglishDigits(input)
-    .replaceAll(RegExp(r'[\s​-‏‪-‮⁦-⁩﻿]'), '');
+    .replaceAll(RegExp(r'[\s\u200B-\u200F\u202A-\u202E\u2066-\u2069\uFEFF]'), '');
 
 /// همان تبدیلِ رقم هنگامِ تایپ، تا کاربر همان چیزی را ببیند که فرستاده می‌شود.
 class EnglishDigitsFormatter extends TextInputFormatter {
