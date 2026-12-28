@@ -146,26 +146,22 @@ class _SuperCoursePageState extends State<SuperCoursePage> {
       children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-          child: ClipRRect(
-            borderRadius: AppShapes.radius(AppShapes.rLg),
-            // دسکتاپ: ۱۶:۹ در عرضِ ۹۰۰ حدودِ ۵۰۰px می‌شد و مسیر زیرِ تا
-            // می‌رفت؛ ارتفاع ثابت می‌ماند و تصویر کامل داخلش جا می‌شود.
-            child: AppBreakpoints.isDesktop(context)
-                ? SizedBox(
-                    height: 280,
-                    width: double.infinity,
-                    child: FullPicture(
-                      url: cover,
-                      fallbackAsset: 'assets/images/course_not_found.jpg',
-                    ),
-                  )
-                : AspectRatio(
-                    aspectRatio: 16 / 9,
-                    child: FullPicture(
-                      url: cover,
-                      fallbackAsset: 'assets/images/course_not_found.jpg',
-                    ),
+          // عکس ۱:۱ است؛ در صفحه‌ی پهن بزرگ‌تر از این، مسیر زیرِ تا می‌رود
+          child: Center(
+            child: ConstrainedBox(
+              constraints: BoxConstraints(
+                  maxWidth: AppBreakpoints.isDesktop(context) ? 320 : 420),
+              child: AspectRatio(
+                aspectRatio: 1,
+                child: ClipRRect(
+                  borderRadius: AppShapes.radius(AppShapes.rLg),
+                  child: FullPicture(
+                    url: cover,
+                    fallbackAsset: 'assets/images/course_not_found.jpg',
                   ),
+                ),
+              ),
+            ),
           ),
         ),
         Padding(

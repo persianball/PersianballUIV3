@@ -2,8 +2,8 @@
 //
 // ویدیوی اسلایدرِ خانه. اسلایدر یک «ویترین» است نه پخش‌کننده: نوارِ پخش،
 // دکمه‌ی توقف و تمام‌صفحه‌ی Chewie اینجا فقط شلوغی بود. ویدیو بی‌صدا و
-// خودکار پخش می‌شود، کلِ کادر را پر می‌کند (وسط‌چین، لبه‌های اضافه بریده
-// می‌شوند) و تنها کنترل یک دکمه‌ی صدا در گوشه‌ی بالا-راست است.
+// خودکار پخش می‌شود، کامل و بدونِ برش دیده می‌شود و تنها کنترل یک دکمه‌ی
+// صدا در گوشه‌ی بالا-راست است.
 import 'package:flutter/material.dart';
 import 'package:video_player/video_player.dart';
 
@@ -124,10 +124,11 @@ class _SliderVideoState extends State<SliderVideo> {
     return Stack(
       fit: StackFit.expand,
       children: [
-        // cover + وسط‌چین: کادر کامل پر می‌شود و نوارِ سیاهِ کناری نمی‌ماند
-        ClipRect(
+        // کادرِ اسلایدر خودش ۱۶:۹ است؛ نوارِ سیاه فقط برای ویدیوی نسبتِ دیگر
+        ColoredBox(
+          color: Colors.black,
           child: FittedBox(
-            fit: BoxFit.cover,
+            fit: BoxFit.contain,
             alignment: Alignment.center,
             child: SizedBox(
               width: size.width > 0 ? size.width : 16,

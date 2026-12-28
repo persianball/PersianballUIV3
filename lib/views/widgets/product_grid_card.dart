@@ -73,16 +73,12 @@ class ProductGridCard extends StatelessWidget {
                       ),
                       child: SquircleClip(
                         radius: AppShapes.rMd,
-                        // فاصله‌ی داخلی تا تصویر «بریده» به‌نظر نرسد و
-                        // نوار خالیِ contain عمدی دیده شود
-                        child: Padding(
-                          padding: const EdgeInsets.all(10),
-                          child: AppNetworkImage(
-                            url: '${URLs.baseUrl}${p.image ?? ''}',
-                            fit: BoxFit.contain,
-                            width: double.infinity,
-                            height: double.infinity,
-                          ),
+                        // عکسِ محصول‌ها ۱:۱ است و کادر را کامل پر می‌کند
+                        child: AppNetworkImage(
+                          url: '${URLs.baseUrl}${p.image ?? ''}',
+                          fit: BoxFit.contain,
+                          width: double.infinity,
+                          height: double.infinity,
                         ),
                       ),
                     ),

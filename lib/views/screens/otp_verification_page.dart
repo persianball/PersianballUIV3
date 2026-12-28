@@ -4,7 +4,7 @@ import 'package:persian_ball/constant/app_breakpoints.dart';
 import 'package:persian_ball/constant/app_shapes.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:persian_ball/constant/app_color.dart';
-import 'package:persian_ball/views/screens/page_switcher.dart';
+import 'package:persian_ball/core/main_tabs.dart';
 import 'package:pin_code_fields/pin_code_fields.dart';
 import 'package:persian_ball/views/widgets/page_container.dart';
 
@@ -227,7 +227,7 @@ class _OTPVerificationPageState extends State<OTPVerificationPage> {
             listener: (context, state) {
               if (state is VerifyOtpSuccess) {
                 Navigator.of(context).pushReplacement(
-                  MaterialPageRoute(builder: (context) => PageSwitcher()),
+                  MainTabsRoute(),
                 );
               }
             },

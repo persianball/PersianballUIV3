@@ -2,6 +2,7 @@ import 'package:animated_notch_bottom_bar/animated_notch_bottom_bar/animated_not
 import 'package:flutter/material.dart';
 import 'package:persian_ball/views/widgets/app_logo.dart';
 import 'package:persian_ball/constant/app_color.dart';
+import 'package:persian_ball/core/main_tabs.dart';
 import 'package:persian_ball/views/widgets/motion.dart';
 import 'package:persian_ball/views/screens/home_page.dart';
 import 'package:persian_ball/views/screens/profile_page.dart';
@@ -14,13 +15,23 @@ import 'package:persian_ball/views/widgets/auth_background.dart';
 import 'package:persian_ball/services/user_message_service.dart';
 
 class PageSwitcher extends StatefulWidget {
+  const PageSwitcher({super.key, this.tab});
+
+  /// تبِ فعلی؛ مالکش [MainTabsRoute] است تا آدرس و تب همیشه یکی باشند.
+  final ValueNotifier<int>? tab;
+
   @override
   _PageSwitcherState createState() => _PageSwitcherState();
 }
 
 class _PageSwitcherState extends State<PageSwitcher> {
   /// ایندکس صفحه (منطقی): ۰ = خانه ... ۳ = پروفایل
-  int _selectedIndex = 0;
+  late int _selectedIndex = _tab.value;
+
+  late final ValueNotifier<int> _tab = widget.tab ?? ValueNotifier<int>(0);
+
+  /// تب‌های قبلی برای دکمه‌ی برگشت؛ با رفتن به خانه خالی می‌شود.
+  final List<int> _history = [];
 
   /// کنترلر نوار پایین با ایندکس *نمایشی* کار می‌کند، نه ایندکس صفحه.
   late final NotchBottomBarController _barController =
@@ -48,16 +59,36 @@ class _PageSwitcherState extends State<PageSwitcher> {
   static int _pageIndex(int barIndex) => _tabs.length - 1 - barIndex;
 
   @override
+  void initState() {
+    super.initState();
+    _tab.addListener(_onTabChanged);
+  }
+
+  @override
   void dispose() {
+    _tab.removeListener(_onTabChanged);
     _barController.dispose();
     super.dispose();
   }
 
   void _onBarTapped(int barIndex) => _selectPage(_pageIndex(barIndex));
 
-  void _selectPage(int pageIndex) {
-    if (pageIndex == _selectedIndex) return;
+  void _selectPage(int pageIndex) => _tab.value = pageIndex;
+
+  void _goBack() =>
+      _selectPage(_history.isEmpty ? MainTabs.home : _history.last);
+
+  void _onTabChanged() {
+    final int pageIndex = _tab.value;
+    if (pageIndex == MainTabs.home) {
+      _history.clear();
+    } else if (_history.contains(pageIndex)) {
+      _history.removeRange(_history.indexOf(pageIndex), _history.length);
+    } else {
+      _history.add(_selectedIndex);
+    }
     setState(() => _selectedIndex = pageIndex);
+    MainTabs.reportUrl(pageIndex);
     // نوار پایین موبایل هم باید هم‌گام بماند تا با تغییر اندازه‌ی پنجره
     // (دسکتاپ → موبایل) تب فعال درست نمایش داده شود.
     _barController.index = _barIndex(pageIndex);
@@ -66,7 +97,13 @@ class _PageSwitcherState extends State<PageSwitcher> {
   @override
   Widget build(BuildContext context) {
     final bool desktop = AppBreakpoints.isDesktop(context);
-    return Directionality(
+    return PopScope(
+      // برگشت از هر تب به تبِ قبلی می‌رود؛ فقط از خانه از اپ خارج می‌شود
+      canPop: _selectedIndex == MainTabs.home,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _goBack();
+      },
+      child: Directionality(
       textDirection: TextDirection.rtl,
       // پس‌زمینه‌ی تصویری پشت کلِ پوسته می‌نشیند، پس اسکافولد شفاف است
       child: AppBackground(
@@ -132,6 +169,7 @@ class _PageSwitcherState extends State<PageSwitcher> {
               ],
             ),
               ),
+      ),
       ),
       ),
     );

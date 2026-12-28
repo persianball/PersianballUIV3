@@ -6,7 +6,7 @@ import 'package:persian_ball/views/widgets/app_buttons.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:persian_ball/constant/app_color.dart';
-import 'package:persian_ball/views/screens/page_switcher.dart';
+import 'package:persian_ball/core/main_tabs.dart';
 import 'package:persian_ball/views/screens/register_page.dart';
 import 'package:persian_ball/views/widgets/page_container.dart';
 
@@ -55,7 +55,7 @@ class _LoginPageState extends State<LoginPage> {
             //navigate to home page
             Navigator.pushAndRemoveUntil(
                 context,
-                MaterialPageRoute(builder: (context) => PageSwitcher()),
+                MainTabsRoute(),
                 ModalRoute.withName("/"));
           },
           icon: Icon(Icons.arrow_back, color: AppColor.onSurface),

@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:ui' show PointerDeviceKind;
 // views/screens/home_page.dart
 import 'dart:async';
@@ -176,7 +177,11 @@ class _HomePageState extends State<HomePage> {
         body: SafeArea(
           bottom: false,
           child: LayoutBuilder(builder: (context, viewport) {
-            final double heroHeight = viewport.maxHeight;
+            // هم‌نسبتِ ویدیو تا کناره‌هایش بریده نشود؛ بلندتر از صفحه نه
+            final double heroHeight = math.min(viewport.maxHeight,
+                viewport.maxWidth / AppSlider.videoRatio);
+            // چسبیدن به هیرو فقط وقتی معنا دارد که تقریباً کلِ صفحه باشد
+            final bool fullHero = heroHeight > viewport.maxHeight * 0.8;
             return BlocConsumer<ProductBloc, ProductState>(
             listener: (context, state) {},
             builder: (context, state) {
@@ -201,11 +206,14 @@ class _HomePageState extends State<HomePage> {
                   onRefresh: () => Future.wait<void>([
                     reloadHomePage(),
                     SliderService.forPage(SliderPage.home,
-                        desktop: isBigScreen, forceRefresh: true),
+                        width: MediaQuery.sizeOf(context).width,
+                        forceRefresh: true),
                   ]),
                   child: NotificationListener<ScrollEndNotification>(
                   onNotification: (n) {
-                    if (isBigScreen && n.depth == 0) _snapHero(heroHeight);
+                    if (isBigScreen && fullHero && n.depth == 0) {
+                      _snapHero(heroHeight);
+                    }
                     return false;
                   },
                   child: CustomScrollView(
@@ -219,7 +227,7 @@ class _HomePageState extends State<HomePage> {
                           child: AppSlider(
                             page: SliderPage.home,
                             desktopHeight: heroHeight,
-                            showScrollHint: true,
+                            showScrollHint: fullHero,
                             onScrollHint: () {
                               if (_scrollController.hasClients) {
                                 _scrollController.animateTo(
@@ -756,26 +764,23 @@ class _HomePageState extends State<HomePage> {
       ),
     );
 
-    // دسکتاپ: کارت افقی (تصویر یک سمت، توضیحات سمت دیگر) تا تصویر ۱۶:۹
-    // در عرض ۱۲۰۰ بیش از حد بزرگ نشود؛ موبایل همان کارت عمودی قبلی.
-    final Widget cardBody = isDesktop
+    // عکس ۱:۱ است. دسکتاپ و تبلت: کارت افقی (تصویر یک سمت، توضیحات سمت
+    // دیگر) تا مربع بیش از حد بزرگ نشود؛ گوشی: تصویر بالا، توضیحات زیرش.
+    final Widget cardBody = MediaQuery.sizeOf(context).width >= 600
         ? Row(
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
-              Expanded(
-                flex: 5,
-                child: AspectRatio(
-                  aspectRatio: 16 / 9,
-                  child: _featuredCourseImage(course),
-                ),
+              SizedBox.square(
+                dimension: isDesktop ? 320 : 240,
+                child: _featuredCourseImage(course),
               ),
-              Expanded(flex: 7, child: info),
+              Expanded(child: info),
             ],
           )
         : Column(
             children: [
               AspectRatio(
-                aspectRatio: 16 / 9,
+                aspectRatio: 1,
                 child: _featuredCourseImage(course),
               ),
               info,

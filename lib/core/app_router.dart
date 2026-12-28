@@ -1,6 +1,6 @@
 // lib/core/app_router.dart
 import 'package:flutter/material.dart';
-import 'package:persian_ball/views/screens/page_switcher.dart';
+import 'package:persian_ball/core/main_tabs.dart';
 import 'package:persian_ball/views/screens/login_page.dart';
 import 'package:persian_ball/views/screens/product_detail.dart';
 import 'package:persian_ball/views/screens/cart_page.dart';
@@ -20,14 +20,23 @@ import 'package:persian_ball/models/super_course.dart';
 import 'package:persian_ball/views/screens/super_course_page.dart';
 
 class AppRouter {
+  /// پشته‌ی اول از روی آدرسِ مرورگر. آدرسِ تب‌ها خودش پوسته است؛ برای بقیه
+  /// خانه در پایین می‌نشیند (تا دکمه‌ی برگشت کار کند) و خودِ صفحه روی آن.
+  static List<Route<dynamic>> initialRoutes(String initialRoute) {
+    final path = initialRoute.isEmpty ? '/' : initialRoute;
+    return [
+      if (MainTabs.indexOf(path) == null)
+        onGenerateRoute(const RouteSettings(name: '/home')),
+      onGenerateRoute(RouteSettings(name: path)),
+    ];
+  }
+
   static Route<dynamic> onGenerateRoute(RouteSettings settings) {
     final name = settings.name ?? '/';
 
-    if (name == '/') {
-      return MaterialPageRoute(
-        builder: (_) => PageSwitcher(),
-        settings: settings,
-      );
+    // خانه، دوره‌ها، فروشگاه و پروفایل: یک پوسته با تبِ همان آدرس
+    if (MainTabs.indexOf(name) != null) {
+      return MainTabsRoute(settings: settings);
     }
 
     // Dynamic: /product/{id}
@@ -94,8 +103,6 @@ class AppRouter {
     }
 
     switch (name) {
-      case '/home':
-        return MaterialPageRoute(builder: (_) => PageSwitcher(), settings: settings);
       case '/login':
         final args = settings.arguments;
         bool popOnSuccess = false;
@@ -152,10 +159,7 @@ class AppRouter {
         // اگر آبجکت همراه باشد همان صفحه با آدرسِ شناسه‌دار باز می‌شود تا
         // آدرسِ نوارِ مرورگر قابلِ کپی باشد؛ وگرنه کاربر به دوره‌هایش برمی‌گردد.
         if (myCourse == null) {
-          return MaterialPageRoute(
-            builder: (_) => PageSwitcher(),
-            settings: const RouteSettings(name: '/home'),
-          );
+          return MainTabsRoute(settings: const RouteSettings(name: '/home'));
         }
         return MaterialPageRoute(
           builder: (_) => MyCourseDetailPage(myCourse: myCourse!),
@@ -164,7 +168,7 @@ class AppRouter {
         );
       default:
         // Fallback to home
-        return MaterialPageRoute(builder: (_) => PageSwitcher(), settings: settings);
+        return MainTabsRoute(settings: settings);
     }
   }
 }

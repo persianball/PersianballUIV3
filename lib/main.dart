@@ -7,6 +7,7 @@ import 'package:persian_ball/constant/app_color.dart';
 import 'package:persian_ball/constant/app_shapes.dart';
 import 'package:flutter/services.dart';
 import 'package:persian_ball/core/app_router.dart';
+import 'package:persian_ball/core/main_tabs.dart';
 import 'package:persian_ball/core/fade_page_transitions.dart';
 import 'package:persian_ball/bloc/address/address_bloc.dart';
 import 'package:app_links/app_links.dart';
@@ -61,7 +62,7 @@ class MyApp extends StatefulWidget {
   State<MyApp> createState() => _MyAppState();
 }
 
-class _MyAppState extends State<MyApp> {
+class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
   final authBloc = LoginBloc()..add(CheckAuthStatus());
   StreamSubscription? _linkSub;
   StreamSubscription<RemoteMessage>? _pushOpenedSub;
@@ -71,6 +72,7 @@ class _MyAppState extends State<MyApp> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _initDeepLinks();
     _initPushRouting();
   }
@@ -127,7 +129,7 @@ class _MyAppState extends State<MyApp> {
   void _pushWhenReady(String route, {int attempt = 0}) {
     final navigator = appNavigatorKey.currentState;
     if (navigator != null) {
-      navigator.pushNamed(route);
+      if (!MainTabs.open(navigator, route)) navigator.pushNamed(route);
       return;
     }
     if (attempt >= 20) return; // حدود ۵ ثانیه
@@ -136,8 +138,17 @@ class _MyAppState extends State<MyApp> {
     });
   }
 
+  /// کاربر آدرسِ مرورگر را دستی عوض کرد. این ناظر پیش از MaterialApp ثبت
+  /// شده، پس برای آدرسِ تب‌ها پوسته‌ی دومی ساخته نمی‌شود.
+  @override
+  Future<bool> didPushRouteInformation(RouteInformation info) async {
+    final navigator = appNavigatorKey.currentState;
+    return navigator != null && MainTabs.open(navigator, info.uri.path);
+  }
+
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _linkSub?.cancel();
     _pushOpenedSub?.cancel();
     _pushForegroundSub?.cancel();
@@ -407,19 +418,8 @@ class _MyAppState extends State<MyApp> {
         // رفتار پیش‌فرض فلاتر برای مسیر اولیه‌ی چندبخشی، پشته را از روی
         // بخش‌های مسیر می‌سازد: '/course/20' تبدیل می‌شود به
         // ['/', '/course', '/course/20']؛ یعنی '/course' هم که روت معتبری
-        // نیست ساخته می‌شود. اینجا پشته صریحاً ساخته می‌شود: خانه در پایین
-        // (تا دکمه‌ی برگشت کار کند) و خودِ مسیر دیپ‌لینک روی آن.
-        onGenerateInitialRoutes: (initialRoute) {
-          if (initialRoute == '/' || initialRoute.isEmpty) {
-            return [
-              AppRouter.onGenerateRoute(const RouteSettings(name: '/')),
-            ];
-          }
-          return [
-            AppRouter.onGenerateRoute(const RouteSettings(name: '/home')),
-            AppRouter.onGenerateRoute(RouteSettings(name: initialRoute)),
-          ];
-        },
+        // نیست ساخته می‌شود. AppRouter.initialRoutes پشته را صریح می‌سازد.
+        onGenerateInitialRoutes: AppRouter.initialRoutes,
       ),
       ),
     );

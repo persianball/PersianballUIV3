@@ -42,6 +42,14 @@ import '../../bloc/product_detail/product_detail_event.dart';
 import '../../bloc/product_detail/product_detail_state.dart';
 import '../widgets/similar_product_card.dart';
 
+/// فاصله‌ی عکسِ اصلی تا لبه‌ی قابِ گالری: بالا هدر، راست ریلِ تامبنیل
+const EdgeInsets _galleryInsets = EdgeInsets.fromLTRB(20, 76, 108, 20);
+
+/// عکسِ محصول ۱:۱ است؛ ارتفاعِ قاب طوری است که جای عکس مربع شود.
+double _galleryHeight(double width) =>
+    (width - _galleryInsets.horizontal).clamp(0.0, 520.0) +
+    _galleryInsets.vertical;
+
 /// هر صفحه‌ی محصول بلاک‌های خودش را دارد.
 ///
 /// پیش‌تر هر دو بلاک سراسری بودند و رنگ/سایزِ انتخاب‌شده‌ی محصولِ قبلی روی
@@ -772,10 +780,11 @@ class _ProductDetailViewState extends State<ProductDetailView>
           ? EdgeInsets.zero
           : EdgeInsets.fromLTRB(
               16, MediaQuery.of(context).padding.top + 10, 16, 0),
-      child: AnimatedContainer(
+      child: LayoutBuilder(
+        builder: (context, c) => AnimatedContainer(
         duration: const Duration(milliseconds: 420),
         curve: Curves.easeOutCubic,
-        height: desktop ? 520 : 400,
+        height: _galleryHeight(c.maxWidth),
         decoration: ShapeDecoration(
           color: panelTint,
           shape: AppShapes.border(AppShapes.rXl),
@@ -788,7 +797,7 @@ class _ProductDetailViewState extends State<ProductDetailView>
               // رسانه‌ی اصلی — فضای سمت راست برای ریل تامبنیل خالی می‌ماند
               Positioned.fill(
                 child: Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 76, 108, 20),
+                  padding: _galleryInsets,
                   // عوض شدنِ رنگ: تصویرِ تازه با دایره‌ی مایع از پایین باز
                   // می‌شود. عوض شدنِ تامبنیل در همان رنگ: «مورف»ِ داخلی.
                   child: AnimatedSwitcher(
@@ -911,6 +920,7 @@ class _ProductDetailViewState extends State<ProductDetailView>
               ),
             ],
           ),
+        ),
         ),
       ),
     );
@@ -1280,7 +1290,7 @@ class _ProductDetailViewState extends State<ProductDetailView>
                 icon: Icons.grid_view_rounded,
                 trailingBadge: '${product.similarProducts.length}',
                 child: SizedBox(
-                  height: 232,
+                  height: 264,
                   child: ListView.builder(
                     scrollDirection: Axis.horizontal,
                     shrinkWrap: true,
@@ -1404,7 +1414,7 @@ class _ProductDetailSkeleton extends StatelessWidget {
         Padding(
           padding: EdgeInsets.fromLTRB(
               16, MediaQuery.of(context).padding.top + 10, 16, 0),
-          child: _gallery(height: 400),
+          child: _gallery(),
         ),
         const Padding(
           padding: EdgeInsets.fromLTRB(34, 32, 34, 0),
@@ -1430,7 +1440,7 @@ class _ProductDetailSkeleton extends StatelessWidget {
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Expanded(flex: 11, child: _gallery(height: 520)), // ~۵۵٪ عرض
+                Expanded(flex: 11, child: _gallery()), // ~۵۵٪ عرض
                 const SizedBox(width: 24),
                 const Expanded(
                   flex: 9,
@@ -1455,15 +1465,16 @@ class _ProductDetailSkeleton extends StatelessWidget {
   }
 
   /// قابِ گالری: هدرِ شناور، رسانه‌ی اصلی و ریلِ عمودیِ تامبنیل
-  Widget _gallery({required double height}) {
-    return SizedBox(
-      height: height,
+  Widget _gallery() {
+    return LayoutBuilder(
+      builder: (context, c) => SizedBox(
+      height: _galleryHeight(c.maxWidth),
       child: Stack(
         children: [
           // رسانه‌ی اصلی — فضای سمت راست برای ریل تامبنیل خالی می‌ماند
           const Positioned.fill(
             child: Padding(
-              padding: EdgeInsets.fromLTRB(20, 76, 108, 20),
+              padding: _galleryInsets,
               child: Bone(radius: AppShapes.rLg),
             ),
           ),
@@ -1496,6 +1507,7 @@ class _ProductDetailSkeleton extends StatelessWidget {
             ),
           ),
         ],
+      ),
       ),
     );
   }

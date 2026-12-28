@@ -46,13 +46,13 @@ void main() {
         ['/ok.jpg', '/offline.jpg']);
   });
 
-  test('همه‌ی عکس‌های موبایل پاک شده → اسلایدهای دسکتاپ', () async {
+  test('عکس‌های app_ پاک شده → اسلایدِ site_ جایش نمی‌آید', () async {
     expect(
         await _load(phone, {
           phone: ['/gone1.jpg', '/gone2.jpg'],
-          desktop: ['/desktop.jpg', '/gone3.jpg'],
+          desktop: ['/desktop.jpg'],
         }),
-        ['/desktop.jpg']);
+        isEmpty);
   });
 
   test('دسته‌ای که ادمین خالی گذاشته خالی می‌ماند', () async {

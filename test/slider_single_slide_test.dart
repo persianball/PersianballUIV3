@@ -9,6 +9,7 @@ import 'package:persian_ball/models/slider_item.dart';
 import 'package:persian_ball/services/slider_service.dart';
 import 'package:persian_ball/views/widgets/app_network_image.dart';
 import 'package:persian_ball/views/widgets/app_slider.dart';
+import 'package:persian_ball/constant/app_shapes.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 Future<void> _pump(WidgetTester t, Size size, int count,
@@ -35,7 +36,7 @@ Future<void> _pump(WidgetTester t, Size size, int count,
           200));
   await t.runAsync(() => http.runWithClient(
       () => SliderService.forPage(SliderPage.home,
-          desktop: size.width > 1000, forceRefresh: true),
+          width: size.width, forceRefresh: true),
       () => client));
   await t.pumpWidget(MaterialApp(
     home: Scaffold(
@@ -65,27 +66,34 @@ void main() {
     });
   }
 
-  testWidgets('موبایل: چند اسلاید همچنان حلقه می‌زنند', (t) async {
+  testWidgets('موبایل: هر بار یک اسلایدِ تمام‌عرض، و حلقه می‌زند', (t) async {
     await _pump(t, const Size(400, 800), 3);
-    // دو طرفِ اسلایدِ اول، دومی و آخری دیده می‌شوند
-    for (int i = 0; i < 3; i++) {
-      expect(find.text('slide $i'), findsOneWidget);
+    // همسایه‌ها از کناره‌ها پیدا نیستند
+    expect(find.text('slide 0').hitTestable(), findsOneWidget);
+    expect(find.text('slide 1').hitTestable(), findsNothing);
+    expect(find.text('slide 2').hitTestable(), findsNothing);
+    final card = t.getRect(find.byType(SquircleClip).first);
+    expect(card.width, 368);
+    expect(card.height, closeTo(368 * 9 / 16, 0.5));
+
+    // کشیدن به عقب از اسلایدِ اول به آخری می‌رسد
+    await t.fling(find.byType(CarouselSlider), const Offset(-300, 0), 1000);
+    for (int i = 0; i < 10; i++) {
+      await t.pump(const Duration(milliseconds: 100));
     }
+    expect(find.text('slide 0').hitTestable(), findsNothing);
     await t.pumpWidget(const SizedBox());
   });
 
-  for (final (name, size, width) in [
-    ('موبایل', const Size(400, 800), 350.0),
-    ('دسکتاپ', const Size(1200, 900), 1200.0),
-  ]) {
-    testWidgets('$name: کادر هم‌نسبتِ عکس است و عکس بریده نمی‌شود', (t) async {
+  testWidgets('عکس بریده نمی‌شود', (t) async {
+    for (final size in [const Size(400, 800), const Size(1200, 900)]) {
       await _pump(t, size, 1, desktopHeight: null);
-      final box = t.getSize(find.byType(CarouselSlider));
-      expect(box.height, closeTo(width / AppSlider.defaultRatio, 0.5));
-      expect(
-          t.widget<AppNetworkImage>(find.byType(AppNetworkImage)).fit,
+      expect(t.widget<AppNetworkImage>(find.byType(AppNetworkImage)).fit,
           BoxFit.contain);
-      await t.pumpWidget(const SizedBox());
-    });
-  }
+    }
+    // هیروی دسکتاپ هم‌نسبتِ خودِ عکس است
+    expect(t.getSize(find.byType(CarouselSlider)).height,
+        closeTo(1200 / AppSlider.defaultRatio, 0.5));
+    await t.pumpWidget(const SizedBox());
+  });
 }

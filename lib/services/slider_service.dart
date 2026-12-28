@@ -40,7 +40,7 @@ class SliderService {
   /// کاربر در هر اجرا منتظر نماند، آخرین پاسخِ موفق روی دستگاه ذخیره می‌شود
   /// و دفعه‌ی بعد فوراً نمایش داده می‌شود؛ به‌روزرسانی در پس‌زمینه انجام
   /// می‌گیرد و وقتی رسید UI خودش تازه می‌شود.
-  static const String _diskKeyPrefix = 'slider_cache_v3_';
+  static const String _diskKeyPrefix = 'slider_cache_v4_';
 
   /// کش و درخواستِ در جریان، به تفکیکِ دسته.
   static final Map<int, List<SliderItem>> _cache = {};
@@ -79,13 +79,13 @@ class SliderService {
     });
   }
 
-  /// اسلایدهای یک صفحه؛ نسخه‌ی `site_…` یا `app_…` بر اساس اندازه‌ی نمایشگر.
+  /// اسلایدهای یک صفحه؛ `site_…` یا `app_…` را [SliderCategory.of] می‌گوید.
   static Future<List<SliderItem>> forPage(
     SliderPage page, {
-    required bool desktop,
+    required double width,
     bool forceRefresh = false,
   }) =>
-      fetchCategory(SliderCategory.of(page, desktop: desktop),
+      fetchCategory(SliderCategory.of(page, width: width),
           forceRefresh: forceRefresh);
 
   /// خواندن کشِ روی دیسک به حافظه. در شروع اپ صدا زده می‌شود تا اولین
@@ -93,12 +93,7 @@ class SliderService {
   static Future<void> warmUp() async {
     try {
       final prefs = await SharedPreferences.getInstance();
-      for (final category in const [
-        SliderCategory.appHomePage,
-        SliderCategory.appAcademyPage,
-        SliderCategory.siteAcademyPage,
-        SliderCategory.siteMainHomePage,
-      ]) {
+      for (final category in SliderCategory.used) {
         if (_cache.containsKey(category)) continue;
         final raw = prefs.getString('$_diskKeyPrefix$category');
         if (raw == null || raw.isEmpty) continue;
@@ -124,12 +119,7 @@ class SliderService {
 
   /// واکشیِ همه‌ی دسته‌ها در پس‌زمینه، بدون اینکه کسی منتظرشان بماند.
   static void prefetchAll() {
-    for (final category in const [
-      SliderCategory.appHomePage,
-      SliderCategory.appAcademyPage,
-      SliderCategory.siteAcademyPage,
-      SliderCategory.siteMainHomePage,
-    ]) {
+    for (final category in SliderCategory.used) {
       unawaited(fetchCategory(category).catchError((_) => <SliderItem>[]));
     }
   }
@@ -137,14 +127,7 @@ class SliderService {
   static Future<List<SliderItem>> _load(int category) async {
     final List<Map<String, dynamic>> rows;
     try {
-      final all = await _fetchRows(category);
-      final live = await _withoutMissingImages(all);
-      final fallback = SliderCategory.desktopOf(category);
-      // همه‌ی عکس‌های نسخه‌ی موبایل از سرور پاک شده‌اند: به‌جای جای خالی،
-      // اسلایدهای دسکتاپِ همان صفحه نشان داده می‌شوند.
-      rows = live.isEmpty && all.isNotEmpty && fallback != null
-          ? await _withoutMissingImages(await _fetchRows(fallback))
-          : live;
+      rows = await _withoutMissingImages(await _fetchRows(category));
     } catch (_) {
       // شبکه/سرور در دسترس نیست: اگر کشِ قدیمی داریم همان را بده، وگرنه خالی.
       return _cache[category] ?? const [];

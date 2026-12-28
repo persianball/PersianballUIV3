@@ -110,19 +110,19 @@ class SimilarProductCard extends StatelessWidget {
             Image.network(
                 '${URLs.baseUrl}${product.image}',
                 fit: BoxFit.cover,
-                height: 128,
+                height: 160,
                 width: 160,
                 // اگر عکس لود نشد، تصویر پیش‌فرض نمایش داده می‌شود
                 errorBuilder: (context, error, stackTrace) => Image.asset(
                   'assets/images/placeholder.jpg',
                   fit: BoxFit.cover,
-                  height: 128,
+                  height: 160,
                   width: 160,
                 ),
                 loadingBuilder: (context, child, loadingProgress) {
                   if (loadingProgress == null) return child;
                   return Container(
-                    height: 128,
+                    height: 160,
                     width: 160,
                     color: AppColor.surfaceContainer,
                     child: const Center(child: CircularProgressIndicator(color: AppColor.goldEnd)),

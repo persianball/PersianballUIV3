@@ -164,7 +164,7 @@ void main() {
     final cover = find.byType(FullPicture);
     expect(cover, findsOneWidget);
     expect(t.getTopLeft(cover).dy, greaterThanOrEqualTo(kToolbarHeight));
-    expect(t.getSize(cover).height, closeTo(420 * 9 / 16, 1));
+    expect(t.getSize(cover).height, closeTo(420, 1));
   });
 
   testWidgets('ویدیوی معرفیِ دوره فقط وقتی هست نشان داده می‌شود', (t) async {

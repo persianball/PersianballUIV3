@@ -1,4 +1,6 @@
 // lib/views/screens/course_detail_page.dart
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:persian_ball/views/widgets/full_picture.dart';
 import 'package:persian_ball/views/widgets/intro_video.dart';
@@ -24,9 +26,15 @@ import 'package:persian_ball/views/widgets/locked_lessons_veil.dart';
 import 'package:persian_ball/views/widgets/rich_description.dart';
 import 'package:persian_ball/models/super_course.dart';
 
-/// ارتفاعِ کاورِ موبایل: ۱۶:۹، ولی در عرض‌های بزرگ صفحه را پر نمی‌کند
-double _phoneCoverHeight(BuildContext context) =>
-    (MediaQuery.sizeOf(context).width * 9 / 16).clamp(0.0, 360.0);
+/// ارتفاعِ کاورِ موبایل: عکس ۱:۱ است، پس هم‌اندازه‌ی عرض؛ ولی در صفحه‌ی پهن
+/// یا کوتاه همه‌ی صفحه را نمی‌گیرد.
+double _phoneCoverHeight(BuildContext context) {
+  final size = MediaQuery.sizeOf(context);
+  return math.min(size.width, math.min(420, size.height * 0.6));
+}
+
+/// ضلعِ عکسِ مربعِ دوره در دسکتاپ
+const double _desktopCoverSize = 440;
 
 class CourseDetailPage extends StatefulWidget {
   final int id;
@@ -1447,8 +1455,8 @@ class _CourseDetailPageState extends State<CourseDetailPage>
   Widget _desktopHero(CourseDetailResponse data) {
     return ClipRRect(
       borderRadius: BorderRadius.circular(AppShapes.rLg),
-      child: AspectRatio(
-        aspectRatio: 16 / 10,
+      child: SizedBox.square(
+        dimension: _desktopCoverSize,
         child: FullPicture(
           url: _abs(data.image),
           fallback: _heroPlaceholder(),
@@ -1519,9 +1527,9 @@ class _CourseDetailPageState extends State<CourseDetailPage>
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               // در RTL فرزند اول سمت راست می‌نشیند: تصویر راست، اطلاعات چپ
-              Expanded(flex: 11, child: _desktopHero(data)), // ~۵۵٪ عرض
+              _desktopHero(data),
               const SizedBox(width: 24),
-              Expanded(flex: 9, child: _desktopInfo(data)), // ~۴۵٪ عرض
+              Expanded(child: _desktopInfo(data)),
             ],
           ),
         ),
@@ -1944,16 +1952,13 @@ class _CourseDetailSkeleton extends StatelessWidget {
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // ~۵۵٪ عرض: کاورِ ۱۶:۱۰
-                Expanded(
-                  flex: 11,
-                  child: AspectRatio(
-                    aspectRatio: 16 / 10,
-                    child: Bone(radius: AppShapes.rLg),
-                  ),
+                Bone(
+                  width: _desktopCoverSize,
+                  height: _desktopCoverSize,
+                  radius: AppShapes.rLg,
                 ),
                 SizedBox(width: 24),
-                Expanded(flex: 9, child: _DesktopInfoBones()), // ~۴۵٪ عرض
+                Expanded(child: _DesktopInfoBones()),
               ],
             ),
           ),

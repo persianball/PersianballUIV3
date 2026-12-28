@@ -3,7 +3,7 @@ import 'package:flutter_svg/flutter_svg.dart';
 import 'package:persian_ball/constant/app_breakpoints.dart';
 import 'package:persian_ball/constant/app_color.dart';
 import 'package:persian_ball/constant/app_shapes.dart';
-import 'package:persian_ball/views/screens/page_switcher.dart';
+import 'package:persian_ball/core/main_tabs.dart';
 import 'package:persian_ball/views/widgets/page_container.dart';
 
 class OrderSuccessPage extends StatelessWidget {
@@ -137,7 +137,7 @@ class OrderSuccessPage extends StatelessWidget {
     return ElevatedButton(
       onPressed: () {
         Navigator.of(context)
-            .push(MaterialPageRoute(builder: (context) => PageSwitcher()));
+            .push(MainTabsRoute());
       },
       child: Text(
         'Continue Shopping',

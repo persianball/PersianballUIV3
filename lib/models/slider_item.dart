@@ -1,11 +1,13 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:persian_ball/constant/app_breakpoints.dart';
 
 /// نوعِ اسلاید (`slider_type`) — تعیین می‌کند اسلاید چطور رندر شود و ضربه
 /// روی آن کجا برود:
 ///   • video   → ویدیوی فیلدِ `video` پخش می‌شود
 ///   • picture → فقط تصویر
 ///   • product / course → تصویر، و ضربه به صفحه‌ی همان آیتم می‌رود
-///     (شناسه از `click_url` خوانده می‌شود؛ مثل .../course/21)
+///     (شناسه از `unique_id`، و اگر نبود از `click_url`؛ مثل .../course/21)
 enum SliderKind { product, course, video, picture, other }
 
 SliderKind _kindFrom(String? raw) {
@@ -13,6 +15,7 @@ SliderKind _kindFrom(String? raw) {
     case 'product':
       return SliderKind.product;
     case 'course':
+    case 'class': // کلاس هم همان صفحه‌ی دوره را دارد
       return SliderKind.course;
     case 'video':
       return SliderKind.video;
@@ -38,22 +41,26 @@ class SliderCategory {
   static const int siteAcademyPage = 4; // site_academy_page  — دسکتاپ، دوره‌ها
   static const int siteMainHomePage = 5; // site_main_home_page — دسکتاپ، خانه
 
-  /// نسخه‌ی دسکتاپِ همان صفحه برای یک دسته‌ی موبایل؛ برای بقیه null.
-  static int? desktopOf(int category) => switch (category) {
-        appHomePage => siteMainHomePage,
-        appAcademyPage => siteAcademyPage,
-        _ => null,
-      };
+  /// نسخه‌ی وب است؟ تست‌ها عوضش می‌کنند.
+  @visibleForTesting
+  static bool web = kIsWeb;
 
-  /// [desktop] یعنی نمایشگر بزرگ (تبلت به بالا) که نسخه‌ی `site_…` می‌گیرد.
-  static int of(SliderPage page, {required bool desktop}) {
-    switch (page) {
-      case SliderPage.home:
-        return desktop ? siteMainHomePage : appHomePage;
-      case SliderPage.academy:
-        return desktop ? siteAcademyPage : appAcademyPage;
-    }
+  /// `site_…` فقط برای وب در تبلت و دسکتاپ است. اپِ اندروید در هر اندازه‌ای
+  /// (حتی تبلت) `app_…` می‌گیرد؛ وب روی گوشی هم همین‌طور.
+  static int of(SliderPage page, {required double width}) {
+    final site = web && width >= AppBreakpoints.tablet;
+    return switch (page) {
+      SliderPage.home => site ? siteMainHomePage : appHomePage,
+      SliderPage.academy => site ? siteAcademyPage : appAcademyPage,
+    };
   }
+
+  /// دسته‌هایی که این نسخه ممکن است نشان دهد؛ اپ سراغِ `site_…` نمی‌رود.
+  static List<int> get used => [
+        appHomePage,
+        appAcademyPage,
+        if (web) ...[siteAcademyPage, siteMainHomePage],
+      ];
 }
 
 /// «r,g,b» یا «#RRGGBB» یا «RRGGBB» را به Color تبدیل می‌کند؛ در غیر این
@@ -80,6 +87,9 @@ class SliderItem {
   final String imageUrl;
   final String? videoUrl;
   final String? clickUrl;
+
+  /// شناسه‌ی محصول یا دوره‌ای که اسلاید برای آن است
+  final int? uniqueId;
   final String? text;
   final String? headerText;
   final String? buttonText;
@@ -99,6 +109,7 @@ class SliderItem {
     this.category,
     this.videoUrl,
     this.clickUrl,
+    this.uniqueId,
     this.text,
     this.headerText,
     this.buttonText,
@@ -138,6 +149,7 @@ class SliderItem {
       clickUrl: (j['click_url'] as String?)?.trim().isEmpty ?? true
           ? null
           : (j['click_url'] as String).trim(),
+      uniqueId: int.tryParse('${j['unique_id'] ?? ''}'.trim()),
       text: (rawText == null || rawText.isEmpty) ? null : rawText,
       headerText: (j['header_text'] as String?)?.trim().isEmpty ?? true
           ? null

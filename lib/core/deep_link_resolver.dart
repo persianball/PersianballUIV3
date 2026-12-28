@@ -15,6 +15,9 @@ class DeepLinkResolver {
   static const Set<String> _staticRoutes = {
     '/',
     '/home',
+    '/courses',
+    '/store',
+    '/profile',
     '/login',
     '/cart',
     '/orders',

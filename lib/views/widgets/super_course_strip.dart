@@ -41,7 +41,7 @@ class SuperCourseStrip extends StatelessWidget {
           ),
         ),
         SizedBox(
-          height: 206,
+          height: 271,
           child: ListView.separated(
             scrollDirection: Axis.horizontal,
             padding: EdgeInsets.symmetric(horizontal: horizontalPadding),
@@ -57,7 +57,7 @@ class SuperCourseStrip extends StatelessWidget {
   Widget _card(BuildContext context, SuperCourse sc) {
     final cover = superCourseMediaUrl(sc.cover);
     return SizedBox(
-      width: 240,
+      width: 200,
       child: Material(
         color: AppColor.card,
         shape: AppShapes.border(AppShapes.rLg),
@@ -68,8 +68,8 @@ class SuperCourseStrip extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              SizedBox(
-                height: 135,
+              AspectRatio(
+                aspectRatio: 1,
                 child: FullPicture(
                   url: cover,
                   fallbackAsset: 'assets/images/course_not_found.jpg',

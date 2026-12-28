@@ -177,12 +177,7 @@ class _CoursesPageState extends State<CoursesPage> with TickerProviderStateMixin
       list = GridView.builder(
         physics: const AlwaysScrollableScrollPhysics(),
         padding: EdgeInsets.fromLTRB(side, 24, side, 110),
-        gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-          crossAxisCount: screenW - side * 2 >= 980 ? 3 : 2,
-          crossAxisSpacing: 20,
-          mainAxisSpacing: 20,
-          mainAxisExtent: 364,
-        ),
+        gridDelegate: _courseGrid(screenW - side * 2),
         itemCount: _classes.length,
         itemBuilder: (_, i) => _HoverLift(child: card(i, inGrid: true)),
       );
@@ -340,7 +335,6 @@ class _CoursesPageState extends State<CoursesPage> with TickerProviderStateMixin
     final double side = ((screenW - AppBreakpoints.contentMaxWidth) / 2)
         .clamp(gutter, double.infinity);
     final double gridW = screenW - side * 2;
-    final int columns = gridW >= 980 ? 3 : 2;
 
     return CustomScrollView(
       controller: _controller,
@@ -362,12 +356,7 @@ class _CoursesPageState extends State<CoursesPage> with TickerProviderStateMixin
         SliverPadding(
           padding: EdgeInsets.fromLTRB(side, 24, side, 110),
           sliver: SliverGrid(
-            gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-              crossAxisCount: columns,
-              crossAxisSpacing: 20,
-              mainAxisSpacing: 20,
-              mainAxisExtent: 364,
-            ),
+            gridDelegate: _courseGrid(gridW),
             delegate: SliverChildBuilderDelegate(
               (_, i) {
                 final c = _data!.results[i];
@@ -451,8 +440,7 @@ class _CoursesPageState extends State<CoursesPage> with TickerProviderStateMixin
                             _fetch(),
                             _fetchSuperCourses(),
                             SliderService.forPage(SliderPage.academy,
-                                desktop: MediaQuery.sizeOf(context).width >=
-                                    AppBreakpoints.tablet,
+                                width: MediaQuery.sizeOf(context).width,
                                 forceRefresh: true),
                           ]);
                         },
@@ -515,6 +503,19 @@ class _CoursesPageState extends State<CoursesPage> with TickerProviderStateMixin
       ),
     );
   }
+}
+
+/// گریدِ دسکتاپِ دوره‌ها: عکسِ مربع به عرضِ ستون، و زیرش جای متن.
+SliverGridDelegate _courseGrid(double width) {
+  const double gap = 20;
+  const double infoHeight = 164;
+  final int columns = width >= 1100 ? 4 : 3;
+  return SliverGridDelegateWithFixedCrossAxisCount(
+    crossAxisCount: columns,
+    crossAxisSpacing: gap,
+    mainAxisSpacing: gap,
+    mainAxisExtent: (width - gap * (columns - 1)) / columns + infoHeight,
+  );
 }
 
 class _CourseCard extends StatelessWidget {
@@ -617,10 +618,9 @@ class _CourseCard extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                // Top image: ارتفاع محدود تا کارت روی صفحه بزرگ غول‌پیکر نشود
-                SizedBox(
-                  height: 180,
-                  width: double.infinity,
+                // عکسِ دوره‌ها ۱:۱ است
+                AspectRatio(
+                  aspectRatio: 1,
                   child: FullPicture(
                     url: imageUrl,
                     fallbackAsset: 'assets/images/course_not_found.jpg',
@@ -646,7 +646,7 @@ class _CourseCard extends StatelessWidget {
       // در نمایشگرهای پهن کارت تمام‌عرض نشود
       child: Center(
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 520),
+          constraints: const BoxConstraints(maxWidth: 420),
           child: card,
         ),
       ),
@@ -947,7 +947,6 @@ class _CoursesSkeleton extends StatelessWidget {
       final double side = ((screenW - AppBreakpoints.contentMaxWidth) / 2)
           .clamp(gutter, double.infinity);
       final double gridW = screenW - side * 2;
-      final int columns = gridW >= 980 ? 3 : 2;
       final double heroH = AppSlider.fittedHeight(context, gridW);
 
       return Shimmer(
@@ -959,13 +958,10 @@ class _CoursesSkeleton extends StatelessWidget {
             children: [
               Bone(height: heroH, radius: 16),
               const SizedBox(height: 24),
-              GridView.count(
+              GridView(
                 shrinkWrap: true,
                 physics: const NeverScrollableScrollPhysics(),
-                crossAxisCount: columns,
-                mainAxisSpacing: 20,
-                crossAxisSpacing: 20,
-                childAspectRatio: 0.86,
+                gridDelegate: _courseGrid(gridW),
                 children: List.generate(6, (_) => const _CourseCardBone()),
               ),
             ],
@@ -1007,7 +1003,7 @@ class _CourseCardBone extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: const [
-          Bone(height: 180, radius: 0),
+          AspectRatio(aspectRatio: 1, child: Bone(radius: 0)),
           Padding(
             padding: EdgeInsets.all(12),
             child: Column(
@@ -1043,7 +1039,7 @@ class _CourseCardBone extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(12, 12, 12, 0),
       child: Center(
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 520),
+          constraints: const BoxConstraints(maxWidth: 420),
           child: card,
         ),
       ),

@@ -16,6 +16,9 @@ void main() {
       ),
     ));
     expect(find.byType(FullPicture), findsOneWidget);
+    final frame = t.getSize(find.byType(FullPicture));
+    expect(frame.width, frame.height, reason: 'عکس‌ها ۱:۱ هستند');
+    expect(t.takeException(), isNull);
     expect(t.widget<AppNetworkImage>(find.byType(AppNetworkImage)).fit,
         BoxFit.contain);
   });

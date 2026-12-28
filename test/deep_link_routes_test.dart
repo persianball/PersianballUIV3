@@ -6,16 +6,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:persian_ball/core/app_router.dart';
 
-List<Route<dynamic>> _initialRoutes(String initialRoute) {
-  if (initialRoute == '/' || initialRoute.isEmpty) {
-    return [AppRouter.onGenerateRoute(const RouteSettings(name: '/'))];
-  }
-  return [
-    AppRouter.onGenerateRoute(const RouteSettings(name: '/home')),
-    AppRouter.onGenerateRoute(RouteSettings(name: initialRoute)),
-  ];
-}
-
 void main() {
   testWidgets('فلاتر به‌طور پیش‌فرض «/» را زیر آدرس عمیق می‌سازد', (t) async {
     final generated = <String?>[];
@@ -31,7 +21,7 @@ void main() {
   });
 
   test('پشته‌ی صریح: خانه در پایین، خودِ آدرس عمیق در بالا', () {
-    final routes = _initialRoutes('/course/20');
+    final routes = AppRouter.initialRoutes('/course/20');
     expect(routes.length, 2);
     expect(routes.first.settings.name, '/home');
     expect(routes.last.settings.name, '/course/20');
@@ -48,7 +38,7 @@ void main() {
   });
 
   test('آدرس ریشه همان مسیر عادی splash را می‌گیرد', () {
-    final routes = _initialRoutes('/');
+    final routes = AppRouter.initialRoutes('/');
     expect(routes.length, 1);
     expect(routes.single.settings.name, '/');
   });
