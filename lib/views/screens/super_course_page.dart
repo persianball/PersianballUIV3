@@ -12,7 +12,9 @@ import 'package:persian_ball/constant/urls.dart';
 import 'package:persian_ball/models/super_course.dart';
 import 'package:persian_ball/services/super_course_service.dart';
 import 'package:persian_ball/utils/ThousandsFormatter.dart';
-import 'package:persian_ball/views/widgets/app_network_image.dart';
+import 'package:persian_ball/utils/has_content.dart';
+import 'package:persian_ball/views/widgets/full_picture.dart';
+import 'package:persian_ball/views/widgets/intro_video.dart';
 import 'package:persian_ball/views/widgets/course_path.dart';
 import 'package:persian_ball/views/widgets/motion.dart';
 import 'package:persian_ball/views/widgets/rich_description.dart';
@@ -147,22 +149,20 @@ class _SuperCoursePageState extends State<SuperCoursePage> {
           child: ClipRRect(
             borderRadius: AppShapes.radius(AppShapes.rLg),
             // دسکتاپ: ۱۶:۹ در عرضِ ۹۰۰ حدودِ ۵۰۰px می‌شد و مسیر زیرِ تا
-            // می‌رفت؛ ارتفاع ثابت می‌ماند و تصویر برش می‌خورد.
+            // می‌رفت؛ ارتفاع ثابت می‌ماند و تصویر کامل داخلش جا می‌شود.
             child: AppBreakpoints.isDesktop(context)
                 ? SizedBox(
                     height: 280,
                     width: double.infinity,
-                    child: AppNetworkImage(
-                      url: cover.isEmpty ? null : cover,
-                      fit: BoxFit.cover,
+                    child: FullPicture(
+                      url: cover,
                       fallbackAsset: 'assets/images/course_not_found.jpg',
                     ),
                   )
                 : AspectRatio(
                     aspectRatio: 16 / 9,
-                    child: AppNetworkImage(
-                      url: cover.isEmpty ? null : cover,
-                      fit: BoxFit.cover,
+                    child: FullPicture(
+                      url: cover,
                       fallbackAsset: 'assets/images/course_not_found.jpg',
                     ),
                   ),
@@ -213,6 +213,18 @@ class _SuperCoursePageState extends State<SuperCoursePage> {
                   height: 1.8,
                   color: AppColor.onSurfaceVariant),
               strongColor: AppColor.onSurface,
+            ),
+          ),
+        if (hasContent(sc.video))
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 20, 16, 0),
+            child: IntroVideo(
+              key: ValueKey(sc.video),
+              title: 'ویدیوی معرفی مسیر',
+              videoUrl: sc.video,
+              posterUrl: hasContent(sc.videoThumbnail)
+                  ? superCourseMediaUrl(sc.videoThumbnail)
+                  : null,
             ),
           ),
         const Padding(
@@ -297,9 +309,8 @@ class _SuperCoursePageState extends State<SuperCoursePage> {
                     child: NearViewport(
                       placeholder:
                           const ColoredBox(color: AppColor.outlineVariantDark),
-                      child: AppNetworkImage(
-                        url: image.isEmpty ? null : image,
-                        fit: BoxFit.cover,
+                      child: FullPicture(
+                        url: image,
                         fallbackAsset: 'assets/images/course_not_found.jpg',
                       ),
                     ),

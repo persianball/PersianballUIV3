@@ -13,6 +13,8 @@ import 'dart:async';
 // نوعِ هر اسلاید (`slider_type`) رفتارش را تعیین می‌کند: video پخش می‌شود،
 // picture فقط تصویر است، و product/course با ضربه به صفحه‌ی همان آیتم
 // می‌روند.
+import 'dart:math' as math;
+
 import 'package:carousel_slider/carousel_slider.dart';
 import 'package:flutter/material.dart';
 import 'package:persian_ball/constant/app_breakpoints.dart';
@@ -23,6 +25,7 @@ import 'package:persian_ball/core/slider_link.dart';
 import 'package:persian_ball/models/slider_item.dart';
 import 'package:persian_ball/services/slider_service.dart';
 import 'package:persian_ball/views/widgets/app_network_image.dart';
+import 'package:persian_ball/views/widgets/full_picture.dart';
 import 'package:persian_ball/views/widgets/slider_video.dart';
 import 'package:persian_ball/views/widgets/motion.dart';
 
@@ -35,11 +38,21 @@ class AppSlider extends StatefulWidget {
     this.onScrollHint,
   });
 
+  /// نسبتِ بنرهایی که ادمین آپلود می‌کند (۱۶۳۵×۸۰۰)؛ تا اندازه‌ی واقعیِ
+  /// عکس معلوم شود همین فرض می‌شود تا صفحه نپرد.
+  static const double defaultRatio = 1635 / 800;
+
+  /// ارتفاعِ هیرویی که عکس در آن کامل دیده شود، تا سقفِ ۸۰٪ صفحه.
+  static double fittedHeight(BuildContext context, double width,
+          [double ratio = defaultRatio]) =>
+      math.min(width / ratio, MediaQuery.sizeOf(context).height * 0.8);
+
   /// صفحه‌ای که اسلایدر در آن است؛ دسته‌ی بک‌اند از روی این و اندازه‌ی
   /// نمایشگر انتخاب می‌شود.
   final SliderPage page;
 
-  /// ارتفاعِ هیرو در نمایشگر بزرگ. null → تمام‌ارتفاعِ ناحیه‌ی موجود.
+  /// ارتفاعِ ثابتِ هیرو در نمایشگر بزرگ. null → به اندازه‌ی خودِ عکس
+  /// ([fittedHeight]).
   final double? desktopHeight;
 
   /// نمایشِ فلشِ «به پایین اسکرول کن» (فقط صفحه‌ی خانه).
@@ -66,6 +79,7 @@ class _AppSliderState extends State<AppSlider> {
         _items = SliderService.cached(category);
         _waiting = false;
       });
+      _measurePictures();
     });
   }
 
@@ -91,6 +105,7 @@ class _AppSliderState extends State<AppSlider> {
     final cached = SliderService.cached(category);
     _items = cached;
     _waiting = cached == null;
+    _measurePictures();
 
     SliderService.fetchCategory(category).then((fresh) {
       if (!mounted || category != _category) return;
@@ -98,24 +113,58 @@ class _AppSliderState extends State<AppSlider> {
         _items = fresh;
         _waiting = false;
       });
+      _measurePictures();
     }).catchError((_) {
       if (mounted) setState(() => _waiting = false);
     });
   }
 
-  double _heroHeight(BuildContext context) =>
-      widget.desktopHeight ?? MediaQuery.of(context).size.height;
+  /// نسبتِ عرض به ارتفاعِ کادر: بلندترین اسلاید ملاک است تا هیچ‌کدام بریده
+  /// نشود؛ اسلایدهای پهن‌تر در همان کادر کامل جا می‌شوند.
+  double get _frameRatio {
+    final items = _items ?? const <SliderItem>[];
+    if (items.isEmpty) return AppSlider.defaultRatio;
+    return items
+        .map((i) => i.isVideo
+            ? 16 / 9
+            : _pictureRatios[i.imageUrl] ?? AppSlider.defaultRatio)
+        .reduce(math.min);
+  }
+
+  void _measurePictures() {
+    for (final i in _items ?? const <SliderItem>[]) {
+      if (i.isVideo || _pictureRatios.containsKey(i.imageUrl)) continue;
+      final stream = pictureThumb(i.imageUrl).resolve(ImageConfiguration.empty);
+      late final ImageStreamListener listener;
+      listener = ImageStreamListener((info, _) {
+        final ratio = info.image.width / info.image.height;
+        info.dispose();
+        stream.removeListener(listener);
+        if (_pictureRatios[i.imageUrl] == ratio) return;
+        _pictureRatios[i.imageUrl] = ratio;
+        if (mounted) setState(() {});
+      }, onError: (_, __) => stream.removeListener(listener));
+      stream.addListener(listener);
+    }
+  }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) =>
+      LayoutBuilder(builder: (context, c) => _build(context, c.maxWidth));
+
+  Widget _build(BuildContext context, double boxWidth) {
     final double width = MediaQuery.of(context).size.width;
     final bool hero = width >= AppBreakpoints.tablet;
+    final double heroHeight = widget.desktopHeight ??
+        AppSlider.fittedHeight(context, boxWidth, _frameRatio);
+    final double cardHeight =
+        _coverflowCardHeight(boxWidth, _items?.length ?? 1, _frameRatio);
 
     final items = _items ?? const <SliderItem>[];
 
     if (_waiting) {
       return _LoadingPlaceholder(
-        height: hero ? _heroHeight(context) : _kCoverflowBlockHeight,
+        height: hero ? heroHeight : cardHeight,
         hero: hero,
       );
     }
@@ -129,11 +178,11 @@ class _AppSliderState extends State<AppSlider> {
             ? _DesktopHero(
                 key: key,
                 items: items,
-                height: _heroHeight(context),
+                height: heroHeight,
                 showScrollHint: widget.showScrollHint,
                 onScrollHint: widget.onScrollHint,
               )
-            : _PhoneCoverflow(key: key, items: items);
+            : _PhoneCoverflow(key: key, items: items, cardHeight: cardHeight);
   }
 }
 
@@ -202,8 +251,18 @@ mixin _AutoAdvance<T extends StatefulWidget> on State<T> {
   }
 }
 
-const double _kCoverflowCardHeight = 200;
-const double _kCoverflowBlockHeight = _kCoverflowCardHeight + 40; // + نقاط
+/// نسبتِ واقعیِ عکسِ اسلایدها، به تفکیکِ آدرس.
+final Map<String, double> _pictureRatios = {};
+
+const double _kCardGap = 5;
+
+/// سهمِ هر کارتِ موبایل از عرض؛ تنها اسلاید همسایه ندارد و پهن‌تر است.
+double _coverflowFraction(int count) => count < 2 ? 0.9 : 0.8;
+
+/// ارتفاعِ کارتِ موبایل، طوری که عکس با نسبتِ [ratio] کامل جا شود.
+double _coverflowCardHeight(double width, int count, double ratio) =>
+    ((width * _coverflowFraction(count) - _kCardGap * 2) / ratio)
+        .clamp(120.0, 300.0);
 
 // ===================== هیروی نمایشگرِ بزرگ =====================
 
@@ -250,13 +309,16 @@ class _DesktopHeroState extends State<_DesktopHero> with _AutoAdvance {
                 viewportFraction: 1.0,
                 // جلو رفتن دستِ خودمان است تا ویدیو وسطِ پخش قطع نشود.
                 autoPlay: false,
+                enableInfiniteScroll: multi,
+                scrollPhysics:
+                    multi ? null : const NeverScrollableScrollPhysics(),
                 onPageChanged: (i, _) => onPageChanged(i),
               ),
               items: [
                 for (int i = 0; i < items.length; i++)
                   _HeroSlide(
                     item: items[i],
-                    onVideoEnded: () => onVideoEnded(i),
+                    onVideoEnded: multi ? () => onVideoEnded(i) : null,
                   ),
               ],
             ),
@@ -303,7 +365,7 @@ class _SlideMedia extends StatelessWidget {
         onCompleted: onVideoEnded,
       );
     }
-    return AppNetworkImage(url: item.imageUrl, fit: BoxFit.cover);
+    return FullPicture(url: item.imageUrl);
   }
 }
 
@@ -324,7 +386,8 @@ class _HeroSlide extends StatelessWidget {
       fit: StackFit.expand,
       children: [
         _SlideMedia(item: item, onVideoEnded: onVideoEnded),
-        if (!item.isVideo)
+        // پرده‌ی تیره فقط برای خوانا شدنِ متن است؛ بدونِ متن عکس را می‌پوشاند
+        if (item.hasCaption && !item.isVideo)
         const DecoratedBox(
           decoration: BoxDecoration(
             gradient: LinearGradient(
@@ -394,9 +457,11 @@ class _HeroSlide extends StatelessWidget {
 // ===================== کروسلِ کاورفلوِ موبایل =====================
 
 class _PhoneCoverflow extends StatefulWidget {
-  const _PhoneCoverflow({super.key, required this.items});
+  const _PhoneCoverflow(
+      {super.key, required this.items, required this.cardHeight});
 
   final List<SliderItem> items;
+  final double cardHeight;
 
   @override
   State<_PhoneCoverflow> createState() => _PhoneCoverflowState();
@@ -418,23 +483,29 @@ class _PhoneCoverflowState extends State<_PhoneCoverflow> with _AutoAdvance {
       mainAxisSize: MainAxisSize.min,
       children: [
         SizedBox(
-          height: _kCoverflowCardHeight,
+          height: widget.cardHeight,
           child: CarouselSlider.builder(
             carouselController: carousel,
             itemCount: items.length,
             options: CarouselOptions(
-              height: _kCoverflowCardHeight,
-              viewportFraction: single ? 0.9 : 0.8,
+              height: widget.cardHeight,
+              viewportFraction: _coverflowFraction(items.length),
               enlargeCenterPage: true,
               enlargeFactor: 0.28,
               enlargeStrategy: CenterPageEnlargeStrategy.zoom,
               // جلو رفتن دستِ خودمان است تا ویدیو وسطِ پخش قطع نشود.
               autoPlay: false,
+              // حلقه‌ی بی‌پایان، تنها اسلاید را دو طرفِ خودش هم تکرار می‌کند
+              // و یک بنر سه‌تا دیده می‌شود.
+              enableInfiniteScroll: !single,
+              scrollPhysics:
+                  single ? const NeverScrollableScrollPhysics() : null,
               onPageChanged: (i, _) => onPageChanged(i),
             ),
             itemBuilder: (context, i, _) => _CoverflowCard(
               item: items[i],
-              onVideoEnded: () => onVideoEnded(i),
+              // تنها ویدیو اسلایدِ بعدی ندارد؛ null یعنی خودش تکرار شود
+              onVideoEnded: single ? null : () => onVideoEnded(i),
             ),
           ),
         ),
@@ -461,7 +532,7 @@ class _CoverflowCard extends StatelessWidget {
           ? () => SliderLink.open(context, item.clickUrl)
           : null,
       child: Container(
-        margin: const EdgeInsets.symmetric(horizontal: 5),
+        margin: const EdgeInsets.symmetric(horizontal: _kCardGap),
         decoration: ShapeDecoration(
           shape: AppShapes.border(AppShapes.rXl),
           shadows: AppColor.floatingShadow,
@@ -686,7 +757,7 @@ class _LoadingPlaceholder extends StatelessWidget {
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 32),
           child: SkeletonBox(
-            height: _kCoverflowCardHeight,
+            height: height,
             borderRadius: AppShapes.radius(AppShapes.rXl),
           ),
         ),

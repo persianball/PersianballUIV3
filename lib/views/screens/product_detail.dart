@@ -25,7 +25,7 @@ import 'package:persian_ball/views/widgets/html_description_image.dart';
 import 'package:persian_ball/views/widgets/cart_drop_animation.dart';
 import 'package:persian_ball/views/widgets/cart_pop_button.dart';
 import 'package:persian_ball/views/widgets/modals/add_to_cart_modal.dart';
-import 'package:persian_ball/views/widgets/product_intro_video.dart';
+import 'package:persian_ball/views/widgets/intro_video.dart';
 import 'package:persian_ball/views/widgets/product_reviews_section.dart';
 import 'package:persian_ball/views/widgets/selectable_circle_size.dart';
 import 'package:persian_ball/views/widgets/shoe_size_guide.dart';
@@ -747,7 +747,7 @@ class _ProductDetailViewState extends State<ProductDetailView>
     final int variantKey = variant?.id ?? product.id;
     final images = _galleryImages(product, variant);
     // آلبوم فقط ویدیوی همین رنگ را دارد؛ ویدیوی کلِ محصول باکسِ خودش را
-    // دارد (ProductIntroVideo).
+    // دارد (IntroVideo).
     final video = variant?.video;
     final hasVideo = video != null && hasContent(video);
 
@@ -1248,8 +1248,9 @@ class _ProductDetailViewState extends State<ProductDetailView>
         child: Column(
           children: [
             if (hasContent(product.video)) ...[
-              ProductIntroVideo(
+              IntroVideo(
                 key: ValueKey(product.video),
+                title: 'ویدیوی معرفی محصول',
                 videoUrl: product.video!,
                 posterUrl: hasContent(product.videoThumbnail)
                     ? '${URLs.baseUrl}${product.videoThumbnail}'

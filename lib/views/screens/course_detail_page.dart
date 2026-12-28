@@ -1,5 +1,7 @@
 // lib/views/screens/course_detail_page.dart
 import 'package:flutter/material.dart';
+import 'package:persian_ball/views/widgets/full_picture.dart';
+import 'package:persian_ball/views/widgets/intro_video.dart';
 import 'package:persian_ball/views/widgets/near_viewport.dart';
 import 'package:persian_ball/views/widgets/app_buttons.dart';
 import 'package:persian_ball/constant/app_shapes.dart';
@@ -21,6 +23,10 @@ import 'package:persian_ball/views/widgets/modals/video_player_dialog.dart';
 import 'package:persian_ball/views/widgets/locked_lessons_veil.dart';
 import 'package:persian_ball/views/widgets/rich_description.dart';
 import 'package:persian_ball/models/super_course.dart';
+
+/// ارتفاعِ کاورِ موبایل: ۱۶:۹، ولی در عرض‌های بزرگ صفحه را پر نمی‌کند
+double _phoneCoverHeight(BuildContext context) =>
+    (MediaQuery.sizeOf(context).width * 9 / 16).clamp(0.0, 360.0);
 
 class CourseDetailPage extends StatefulWidget {
   final int id;
@@ -1137,6 +1143,23 @@ class _CourseDetailPageState extends State<CourseDetailPage>
     );
   }
 
+  /// ویدیوی معرفیِ خودِ دوره (جدا از ویدیوهای هفته‌ها)
+  Widget _introVideo(CourseDetailResponse data) {
+    final video = data.video;
+    if (video == null) return const SizedBox.shrink();
+    final poster = data.videoThumbnail;
+    return Padding(
+      // هم‌عرضِ کارتِ توضیحات
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+      child: IntroVideo(
+        key: ValueKey(video),
+        title: data.isClass ? 'ویدیوی معرفی کلاس' : 'ویدیوی معرفی دوره',
+        videoUrl: video,
+        posterUrl: poster == null ? null : _abs(poster),
+      ),
+    );
+  }
+
   /// توضیحات دوره و پیش‌نیاز
   Widget _descriptionBlock(CourseDetailResponse data) {
     final bool hasDescription = hasContent(data.courseDescription);
@@ -1426,13 +1449,10 @@ class _CourseDetailPageState extends State<CourseDetailPage>
       borderRadius: BorderRadius.circular(AppShapes.rLg),
       child: AspectRatio(
         aspectRatio: 16 / 10,
-        child: data.image.isEmpty
-            ? _heroPlaceholder()
-            : Image.network(
-                _abs(data.image),
-                fit: BoxFit.cover,
-                errorBuilder: (_, __, ___) => _heroPlaceholder(),
-              ),
+        child: FullPicture(
+          url: _abs(data.image),
+          fallback: _heroPlaceholder(),
+        ),
       ),
     );
   }
@@ -1506,6 +1526,7 @@ class _CourseDetailPageState extends State<CourseDetailPage>
           ),
         ),
         const SizedBox(height: 28),
+        CenteredContent(maxWidth: maxWidth, child: _introVideo(data)),
         CenteredContent(maxWidth: maxWidth, child: _descriptionBlock(data)),
         const SizedBox(height: 20),
         CenteredContent(maxWidth: maxWidth, child: _detailTabs(data)),
@@ -1610,7 +1631,7 @@ class _CourseDetailPageState extends State<CourseDetailPage>
                   SliverAppBar(
                     pinned: true,
                     stretch: true,
-                    expandedHeight: 240,
+                    expandedHeight: kToolbarHeight + _phoneCoverHeight(context),
                     backgroundColor: AppColor.obsidianBg,
                     foregroundColor: AppColor.onSurface,
                     automaticallyImplyLeading: false,
@@ -1625,27 +1646,12 @@ class _CourseDetailPageState extends State<CourseDetailPage>
                         style: const TextStyle(fontFamily: 'Estedad', color: AppColor.onSurface)),
                     flexibleSpace: FlexibleSpaceBar(
                       stretchModes: const [StretchMode.zoomBackground, StretchMode.fadeTitle],
-                      background: Stack(
-                        fit: StackFit.expand,
-                        children: [
-                          data.image.isEmpty
-                              ? Container(color: AppColor.surfaceContainer)
-                              : Image.network(
-                              _abs(data.image),
-                              fit: BoxFit.cover,
-                              errorBuilder: (_, __, ___) => Image.asset('assets/images/placeholder.jpg',
-                                  width: 80, height: 80, fit: BoxFit.cover)
-                          ),
-                          Container(
-                            decoration: const BoxDecoration(
-                              gradient: LinearGradient(
-                                begin: Alignment.bottomCenter,
-                                end: Alignment.topCenter,
-                                colors: [Colors.black54, Colors.transparent],
-                              ),
-                            ),
-                          ),
-                        ],
+                      // عکس زیرِ نوارِ بالا می‌نشیند تا عنوان رویش نیفتد
+                      background: Padding(
+                        padding: EdgeInsets.only(
+                            top: MediaQuery.paddingOf(context).top +
+                                kToolbarHeight),
+                        child: FullPicture(url: _abs(data.image)),
                       ),
                     ),
                   ),
@@ -1660,6 +1666,7 @@ class _CourseDetailPageState extends State<CourseDetailPage>
                           const SizedBox(height: 8),
                           _badgesRow(data),
                           const SizedBox(height: 12),
+                          _introVideo(data),
                           _descriptionBlock(data),
                         ],
                       ),
@@ -1870,20 +1877,20 @@ class _CourseDetailSkeleton extends StatelessWidget {
     return Shimmer(
       child: SingleChildScrollView(
         physics: const NeverScrollableScrollPhysics(),
-        child: desktop ? _desktop() : _mobile(),
+        child: desktop ? _desktop() : _mobile(context),
       ),
     );
   }
 
-  // ---- موبایل: کاورِ ۲۴۰ پیکسلی، عنوان و بج‌ها، توضیحات، تب‌ها ----
-  Widget _mobile() {
+  // ---- موبایل: کاور، عنوان و بج‌ها، توضیحات، تب‌ها ----
+  Widget _mobile(BuildContext context) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: const [
-        // جای SliverAppBarِ کشیده: تصویر پشتِ نوارِ بالا هم ادامه دارد، پس
-        // یک بلوکِ یک‌دستِ ۲۴۰ پیکسلی همان قاب را نشان می‌دهد
-        Bone(height: 240, radius: 0),
-        Padding(
+      children: [
+        // جای نوارِ بالا، و زیرش کاور؛ هم‌اندازه‌ی SliverAppBarِ صفحه
+        SizedBox(height: MediaQuery.paddingOf(context).top + kToolbarHeight),
+        Bone(height: _phoneCoverHeight(context), radius: 0),
+        const Padding(
           padding: EdgeInsets.all(16),
           child: Directionality(
             textDirection: TextDirection.rtl,
@@ -1897,15 +1904,15 @@ class _CourseDetailSkeleton extends StatelessWidget {
             ),
           ),
         ),
-        Padding(
+        const Padding(
           padding: EdgeInsets.symmetric(horizontal: 32),
           child: _AboutBones(),
         ),
-        Padding(
+        const Padding(
           padding: EdgeInsets.fromLTRB(16, 26, 16, 0),
           child: _TabBones(),
         ),
-        SizedBox(height: 24),
+        const SizedBox(height: 24),
       ],
     );
   }

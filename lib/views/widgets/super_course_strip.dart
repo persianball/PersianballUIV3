@@ -7,7 +7,7 @@ import 'package:persian_ball/constant/app_shapes.dart';
 import 'package:persian_ball/models/super_course.dart';
 import 'package:persian_ball/views/screens/super_course_page.dart'
     show superCourseMediaUrl;
-import 'package:persian_ball/views/widgets/app_network_image.dart';
+import 'package:persian_ball/views/widgets/full_picture.dart';
 
 class SuperCourseStrip extends StatelessWidget {
   const SuperCourseStrip({
@@ -70,9 +70,8 @@ class SuperCourseStrip extends StatelessWidget {
             children: [
               SizedBox(
                 height: 135,
-                child: AppNetworkImage(
-                  url: cover.isEmpty ? null : cover,
-                  fit: BoxFit.cover,
+                child: FullPicture(
+                  url: cover,
                   fallbackAsset: 'assets/images/course_not_found.jpg',
                 ),
               ),

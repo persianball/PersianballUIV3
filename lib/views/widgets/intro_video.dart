@@ -1,23 +1,31 @@
 import 'package:flutter/material.dart';
 import 'package:persian_ball/constant/app_color.dart';
 import 'package:persian_ball/constant/app_shapes.dart';
-import 'package:persian_ball/views/widgets/app_network_image.dart';
+import 'package:persian_ball/utils/video_thumbnail.dart';
+import 'package:persian_ball/views/widgets/full_picture.dart';
 import 'package:persian_ball/views/widgets/inline_video_player.dart';
 
-/// باکسِ «ویدیوی معرفی»: ویدیوی کلِ محصول، جدا از آلبومِ هر رنگ.
+/// باکسِ «ویدیوی معرفی»: ویدیوی کلِ محصول، دوره یا مسیر.
 ///
 /// تا کاربر پخش را نزند فقط کاور دیده می‌شود و خودِ ویدیو لود نمی‌شود.
-class ProductIntroVideo extends StatefulWidget {
-  const ProductIntroVideo({super.key, required this.videoUrl, this.posterUrl});
+class IntroVideo extends StatefulWidget {
+  const IntroVideo({
+    super.key,
+    required this.title,
+    required this.videoUrl,
+    this.posterUrl,
+  });
+
+  final String title;
 
   final String videoUrl;
   final String? posterUrl;
 
   @override
-  State<ProductIntroVideo> createState() => _ProductIntroVideoState();
+  State<IntroVideo> createState() => _IntroVideoState();
 }
 
-class _ProductIntroVideoState extends State<ProductIntroVideo> {
+class _IntroVideoState extends State<IntroVideo> {
   bool _playing = false;
 
   @override
@@ -32,14 +40,14 @@ class _ProductIntroVideoState extends State<ProductIntroVideo> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const Row(
+          Row(
             children: [
-              Icon(Icons.smart_display_outlined,
+              const Icon(Icons.smart_display_outlined,
                   size: 20, color: AppColor.pitchGreen),
-              SizedBox(width: 8),
+              const SizedBox(width: 8),
               Text(
-                'ویدیوی معرفی محصول',
-                style: TextStyle(
+                widget.title,
+                style: const TextStyle(
                   fontFamily: 'Estedad',
                   fontSize: 14,
                   fontWeight: FontWeight.w700,
@@ -68,9 +76,14 @@ class _ProductIntroVideoState extends State<ProductIntroVideo> {
   }
 
   Widget _poster() {
+    // کاورِ آپلودشده گاهی روی سرور نیست؛ آروان کنارِ خودِ ویدیو هم یکی دارد
+    final posters = [
+      if (widget.posterUrl != null) widget.posterUrl!,
+      ...videoThumbnailCandidates(widget.videoUrl),
+    ];
     return Semantics(
       button: true,
-      label: 'پخش ویدیوی معرفی محصول',
+      label: 'پخش ${widget.title}',
       child: MouseRegion(
         cursor: SystemMouseCursors.click,
         child: GestureDetector(
@@ -80,7 +93,10 @@ class _ProductIntroVideoState extends State<ProductIntroVideo> {
             child: Stack(
               fit: StackFit.expand,
               children: [
-                AppNetworkImage(url: widget.posterUrl),
+                FullPicture(
+                  url: posters.firstOrNull ?? '',
+                  fallbackUrls: posters.skip(1).toList(),
+                ),
                 const ColoredBox(color: Color(0x33000000)),
                 const Center(
                   child: Icon(Icons.play_circle_fill_rounded,

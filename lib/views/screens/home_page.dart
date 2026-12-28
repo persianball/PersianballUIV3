@@ -16,7 +16,7 @@ import 'package:persian_ball/models/course_models.dart';
 import 'package:persian_ball/services/auth_service.dart';
 import 'package:persian_ball/services/course_service.dart';
 import 'package:persian_ball/views/widgets/app_buttons.dart';
-import 'package:persian_ball/views/widgets/app_network_image.dart';
+import 'package:persian_ball/views/widgets/full_picture.dart';
 import 'package:persian_ball/views/widgets/flashsale_countdown_tile.dart';
 import 'package:persian_ball/utils/ThousandsFormatter.dart';
 import 'package:persian_ball/views/widgets/product_grid_card.dart';
@@ -682,7 +682,7 @@ class _HomePageState extends State<HomePage> {
   Widget _featuredCourseImage(Course course) => NearViewport(
         placeholder: const ColoredBox(
             color: AppColor.cardMuted, child: SizedBox.expand()),
-        child: AppNetworkImage(url: _abs(course.image)),
+        child: FullPicture(url: _abs(course.image)),
       );
 
   Widget _buildFeaturedCourse(Course course, bool isDesktop) {

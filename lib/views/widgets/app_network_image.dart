@@ -16,7 +16,13 @@ class AppNetworkImage extends StatelessWidget {
   final double? height;
   final BoxFit fit;
   final String fallbackAsset;
+
+  /// اندازه‌ی [fallbackAsset] در کادر؛ null یعنی همان [fit].
+  final BoxFit? fallbackFit;
   final BorderRadius? borderRadius;
+
+  /// به‌جای [fallbackAsset]، وقتی عکسی نیست یا لود نشد
+  final Widget? fallback;
 
   /// اگر [url] لود نشد به ترتیب امتحان می‌شوند؛ آخرش [fallbackAsset].
   final List<String> fallbackUrls;
@@ -28,8 +34,10 @@ class AppNetworkImage extends StatelessWidget {
     this.height,
     this.fit = BoxFit.cover,
     this.fallbackAsset = 'assets/images/placeholder.jpg',
+    this.fallbackFit,
     this.borderRadius,
     this.fallbackUrls = const [],
+    this.fallback,
   });
 
   /// سقفِ عرضِ دیکود؛ بزرگ‌تر از این روی هیچ نمایشگری فرقی نمی‌کند.
@@ -77,6 +85,8 @@ class AppNetworkImage extends StatelessWidget {
                 height: height,
                 fit: fit,
                 fallbackAsset: fallbackAsset,
+                fallbackFit: fallbackFit,
+                fallback: fallback,
               ),
       ));
     });
@@ -86,11 +96,13 @@ class AppNetworkImage extends StatelessWidget {
       ? image
       : ClipRRect(borderRadius: borderRadius!, child: image);
 
-  Widget _fallback() => Image.asset(
+  Widget _fallback() =>
+      fallback ??
+      Image.asset(
         fallbackAsset,
         width: width,
         height: height,
-        fit: fit,
+        fit: fallbackFit ?? fit,
       );
 
   // اسکلتون باید همان گردی گوشه‌ی تصویر واقعی را داشته باشد (borderRadius

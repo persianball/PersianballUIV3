@@ -129,6 +129,9 @@ class SuperCourse {
   final String description;
   final String image;
   final String videoThumbnail;
+
+  /// ویدیوی معرفی؛ فقط در جزئیات می‌آید، نه در لیست
+  final String video;
   final int sortingOrder;
   final List<SuperCourseItem> courses;
 
@@ -139,6 +142,7 @@ class SuperCourse {
     this.description = '',
     this.image = '',
     this.videoThumbnail = '',
+    this.video = '',
     this.sortingOrder = 0,
     this.courses = const [],
   });
@@ -167,6 +171,7 @@ class SuperCourse {
         description: _str(j['description']),
         image: _str(j['image']),
         videoThumbnail: _str(j['video_thumbnail']),
+        video: _str(j['video']),
         sortingOrder: _int(j['sorting_order']),
         courses: SuperCourseItem.listFrom(j['courses']),
       );
@@ -178,6 +183,7 @@ class SuperCourse {
         description: description,
         image: image,
         videoThumbnail: videoThumbnail,
+        video: video,
         sortingOrder: sortingOrder,
         courses: list,
       );

@@ -96,36 +96,42 @@ class _PageSwitcherState extends State<PageSwitcher> {
         ),
         bottomNavigationBar: desktop
             ? null
-            : AnimatedNotchBottomBar(
-          notchBottomBarController: _barController,
-          onTap: _onBarTapped,
-          color: AppColor.card,
-          notchColor: AppColor.pitchGreen,
-          notchGradient: AppColor.greenGradient,
-          showLabel: true,
-          textDirection: TextDirection.rtl,
-          itemLabelStyle: const TextStyle(
-            fontFamily: 'Estedad',
-            fontSize: 10,
-            fontWeight: FontWeight.w600,
-            color: AppColor.inkMuted,
-          ),
-          kIconSize: 22.0,
-          kBottomRadius: 28.0,
-          bottomBarHeight: 62.0,
-          showShadow: true,
-          shadowElevation: 12,
-          elevation: 6,
-          durationInMilliSeconds: 300,
-          bottomBarItems: [
-            for (final tab in _tabs.reversed)
-              BottomBarItem(
-                inActiveItem: Icon(tab.icon, color: AppColor.lineStrong),
-                activeItem: Icon(tab.activeIcon, color: AppColor.onPitchGreen),
-                itemLabel: tab.label,
+            // بالای ۵۰۰ پیکسل، پکیج نوار را ۵۰۰ پیکسلی می‌کشد ولی در راست‌به‌چپ
+            // نوار به راست می‌چسبد و آیکن‌ها از چپ چیده می‌شوند. وسط‌چین که
+            // باشد عرضِ هر دو یکی است و آیکن‌ها داخلِ نوار می‌مانند.
+            : Center(
+                heightFactor: 1,
+                child: AnimatedNotchBottomBar(
+              notchBottomBarController: _barController,
+              onTap: _onBarTapped,
+              color: AppColor.card,
+              notchColor: AppColor.pitchGreen,
+              notchGradient: AppColor.greenGradient,
+              showLabel: true,
+              textDirection: TextDirection.rtl,
+              itemLabelStyle: const TextStyle(
+                fontFamily: 'Estedad',
+                fontSize: 10,
+                fontWeight: FontWeight.w600,
+                color: AppColor.inkMuted,
               ),
-          ],
-        ),
+              kIconSize: 22.0,
+              kBottomRadius: 28.0,
+              bottomBarHeight: 62.0,
+              showShadow: true,
+              shadowElevation: 12,
+              elevation: 6,
+              durationInMilliSeconds: 300,
+              bottomBarItems: [
+                for (final tab in _tabs.reversed)
+                  BottomBarItem(
+                    inActiveItem: Icon(tab.icon, color: AppColor.lineStrong),
+                    activeItem: Icon(tab.activeIcon, color: AppColor.onPitchGreen),
+                    itemLabel: tab.label,
+                  ),
+              ],
+            ),
+              ),
       ),
       ),
     );

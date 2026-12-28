@@ -5,10 +5,12 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:persian_ball/views/widgets/full_picture.dart';
 import 'package:persian_ball/bloc/cart/cart_bloc.dart';
 import 'package:persian_ball/models/course_detail_model.dart';
 import 'package:persian_ball/utils/week_name.dart';
 import 'package:persian_ball/views/screens/course_detail_page.dart';
+import 'package:persian_ball/views/screens/super_course_page.dart';
 
 Map<String, dynamic> _course(int id, {required int category}) => {
       'id': id,
@@ -58,7 +60,8 @@ Map<String, dynamic> _course(int id, {required int category}) => {
     };
 
 Future<void> _open(WidgetTester t, int id, int category,
-    {Map<String, dynamic> Function(Map<String, dynamic>)? edit}) async {
+    {Map<String, dynamic> Function(Map<String, dynamic>)? edit,
+    bool settle = true}) async {
   t.view.physicalSize = const Size(420, 2600);
   t.view.devicePixelRatio = 1;
   addTearDown(t.view.reset);
@@ -70,7 +73,13 @@ Future<void> _open(WidgetTester t, int id, int category,
       create: (_) => CartBloc(),
       child: MaterialApp(home: CourseDetailPage(id: id)),
     ));
-    await t.pumpAndSettle();
+    // کاورِ ویدیو در تست هیچ‌وقت لود نمی‌شود و اسکلتونش تا ابد می‌تپد
+    if (settle) {
+      await t.pumpAndSettle();
+    } else {
+      await t.pump(const Duration(milliseconds: 100));
+      await t.pump(const Duration(seconds: 1));
+    }
   }, () => client);
 }
 
@@ -147,5 +156,44 @@ void main() {
     expect(find.text('پشتیبان و هدیه'), findsNothing);
     expect(find.text('برنامه هفتگی'), findsOneWidget);
     expect(find.text('تعداد سکشن: 2'), findsOneWidget);
+  });
+
+  testWidgets('عکسِ دوره کامل و زیرِ نوارِ بالا دیده می‌شود', (t) async {
+    await _open(t, 9106, 1,
+        settle: false, edit: (c) => {...c, 'image': '/media/a.png'});
+    final cover = find.byType(FullPicture);
+    expect(cover, findsOneWidget);
+    expect(t.getTopLeft(cover).dy, greaterThanOrEqualTo(kToolbarHeight));
+    expect(t.getSize(cover).height, closeTo(420 * 9 / 16, 1));
+  });
+
+  testWidgets('ویدیوی معرفیِ دوره فقط وقتی هست نشان داده می‌شود', (t) async {
+    await _open(t, 9104, 1,
+        edit: (c) => {...c, 'video': null, 'video_thumbnail': '/media/a.png'});
+    expect(find.text('ویدیوی معرفی دوره'), findsNothing);
+    await t.pumpWidget(const SizedBox());
+    await _open(t, 9105, 1, settle: false, edit: (c) => {
+          ...c,
+          'video': 'https://a.arvanvod.ir/x/y/h_,k.mp4.list/master.m3u8',
+        });
+    expect(find.text('ویدیوی معرفی دوره'), findsOneWidget);
+  });
+
+  testWidgets('صفحه‌ی مسیر ویدیوی معرفی را نشان می‌دهد', (t) async {
+    final client = MockClient((_) async => http.Response.bytes(
+        utf8.encode(jsonEncode({
+          'id': 77,
+          'name_farsi': 'مسیر',
+          'video': 'https://a.arvanvod.ir/x/y/h_,k.mp4.list/master.m3u8',
+          'video_thumbnail': '/media/a.png',
+          'courses': [],
+        })),
+        200));
+    await http.runWithClient(() async {
+      await t.pumpWidget(
+          const MaterialApp(home: SuperCoursePage(idOrSlug: '77')));
+      await t.pump(const Duration(seconds: 1));
+    }, () => client);
+    expect(find.text('ویدیوی معرفی مسیر'), findsOneWidget);
   });
 }

@@ -294,6 +294,10 @@ class CourseDetailResponse {
   final int courseDuration;
   final CourseDetailInner detail;
 
+  /// ویدیوی معرفیِ خودِ دوره و کاورش (null اگر آپلود نشده)
+  final String? video;
+  final String? videoThumbnail;
+
   /// مسیرهای آموزشی (سوپرکورس‌هایی) که این دوره عضوشان است.
   final List<SuperCourseRef> superCourses;
 
@@ -316,6 +320,8 @@ class CourseDetailResponse {
     required this.courseDifficulty,
     required this.courseDuration,
     required this.detail,
+    this.video,
+    this.videoThumbnail,
     this.superCourses = const [],
     this.categoryId,
   });
@@ -331,6 +337,8 @@ class CourseDetailResponse {
       courseDifficulty: (json['course_difficulty'] ?? '').toString(),
       courseDuration: json['course_duration'] is int ? json['course_duration'] : int.tryParse('${json['course_duration']}') ?? 0,
       detail: CourseDetailInner.fromJson(json['detail'] as Map<String, dynamic>),
+      video: _image(json['video']),
+      videoThumbnail: _image(json['video_thumbnail']),
       superCourses: SuperCourseRef.listFrom(json['super_courses']),
       categoryId: json['category'] is Map
           ? int.tryParse('${json['category']['id']}')

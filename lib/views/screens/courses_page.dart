@@ -2,6 +2,7 @@
 import 'dart:ui';
 import 'package:persian_ball/services/slider_service.dart';
 import 'package:persian_ball/utils/has_content.dart';
+import 'package:persian_ball/views/widgets/full_picture.dart';
 import 'package:persian_ball/views/widgets/near_viewport.dart';
 import 'package:persian_ball/views/widgets/app_buttons.dart';
 import 'package:persian_ball/constant/app_shapes.dart';
@@ -340,8 +341,6 @@ class _CoursesPageState extends State<CoursesPage> with TickerProviderStateMixin
         .clamp(gutter, double.infinity);
     final double gridW = screenW - side * 2;
     final int columns = gridW >= 980 ? 3 : 2;
-    final double heroH =
-        (MediaQuery.of(context).size.height * 0.5).clamp(320.0, 460.0);
 
     return CustomScrollView(
       controller: _controller,
@@ -351,10 +350,7 @@ class _CoursesPageState extends State<CoursesPage> with TickerProviderStateMixin
           sliver: SliverToBoxAdapter(
             child: ClipRRect(
               borderRadius: AppShapes.radius(AppShapes.rLg),
-              child: AppSlider(
-                page: SliderPage.academy,
-                desktopHeight: heroH,
-              ),
+              child: const AppSlider(page: SliderPage.academy),
             ),
           ),
         ),
@@ -625,11 +621,10 @@ class _CourseCard extends StatelessWidget {
                 SizedBox(
                   height: 180,
                   width: double.infinity,
-                  child: imageUrl.isEmpty
-                      ? Image.asset('assets/images/course_not_found.jpg',
-                          fit: BoxFit.cover)
-                      : Image.network(imageUrl, fit: BoxFit.cover,
-                    errorBuilder: (_, __, ___) => Image.asset('assets/images/course_not_found.jpg',fit: BoxFit.cover,),),
+                  child: FullPicture(
+                    url: imageUrl,
+                    fallbackAsset: 'assets/images/course_not_found.jpg',
+                  ),
                 ),
                 inGrid
                     ? Expanded(
@@ -953,8 +948,7 @@ class _CoursesSkeleton extends StatelessWidget {
           .clamp(gutter, double.infinity);
       final double gridW = screenW - side * 2;
       final int columns = gridW >= 980 ? 3 : 2;
-      final double heroH =
-          (MediaQuery.of(context).size.height * 0.5).clamp(320.0, 460.0);
+      final double heroH = AppSlider.fittedHeight(context, gridW);
 
       return Shimmer(
         child: SingleChildScrollView(
