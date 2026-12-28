@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:persian_ball/models/course_detail_model.dart';
 import 'package:persian_ball/models/course_models.dart';
+import 'package:persian_ball/views/widgets/full_picture.dart';
 import 'package:persian_ball/views/widgets/lesson_drill_images.dart';
 
 Map<String, dynamic> _section(dynamic layout, dynamic volume) => {
@@ -63,4 +64,32 @@ void main() {
     await t.pumpWidget(_host(const LessonDrillImages(layoutImage: null, volumeImage: null)));
     expect(find.byType(InkWell), findsNothing);
   });
+
+  for (final (name, width, count, expected) in [
+    ('گوشی، یک تصویر', 311.0, 1, 311.0),
+    ('گوشی، دو تصویر', 311.0, 2, 150.5),
+    ('دسکتاپ، یک تصویر', 760.0, 1, 240.0),
+    ('دسکتاپ، دو تصویر', 760.0, 2, 240.0),
+  ]) {
+    testWidgets('$name: کامل و هم‌اندازه‌ی کادر', (t) async {
+      await t.pumpWidget(MaterialApp(
+        home: Scaffold(
+          body: Align(
+            child: SizedBox(
+              width: width,
+              child: LessonDrillImages(
+                layoutImage: count == 2 ? 'https://x/a.jpg' : null,
+                volumeImage: 'https://x/b.jpg',
+              ),
+            ),
+          ),
+        ),
+      ));
+      final pictures = find.byType(FullPicture);
+      expect(pictures, findsNWidgets(count));
+      expect(t.getSize(pictures.last).width, expected);
+      expect(t.getSize(pictures.last).height, closeTo(expected / 1.5, 0.1));
+      expect(t.takeException(), isNull);
+    });
+  }
 }

@@ -8,6 +8,7 @@ import 'package:persian_ball/constant/app_color.dart';
 import 'package:persian_ball/constant/app_shapes.dart';
 import 'package:persian_ball/constant/urls.dart';
 import 'package:persian_ball/views/widgets/app_network_image.dart';
+import 'package:persian_ball/views/widgets/full_picture.dart';
 
 /// سرور گاهی مسیرِ نسبی (/media/...) می‌دهد.
 String drillImageUrl(String raw) {
@@ -23,6 +24,10 @@ class LessonDrillImages extends StatelessWidget {
     required this.volumeImage,
   });
 
+  static const double _gap = 10;
+  static const double _wideFrom = 520;
+  static const double _wideTileWidth = 240;
+
   final String? layoutImage;
   final String? volumeImage;
 
@@ -33,14 +38,22 @@ class LessonDrillImages extends StatelessWidget {
       if (volumeImage != null) ('میزان انجام تمرین', drillImageUrl(volumeImage!)),
     ];
     if (items.isEmpty) return const SizedBox.shrink();
-    return Row(
-      children: [
-        for (int i = 0; i < items.length; i++) ...[
-          if (i > 0) const SizedBox(width: 10),
-          Expanded(child: _tile(context, items, i)),
+    return LayoutBuilder(builder: (context, c) {
+      // گوشی: یک تصویر کلِ عرض را می‌گیرد و دو تصویر نصف‌نصف می‌شوند. در
+      // کارتِ پهنِ دسکتاپ همین کار تصویر را بزرگ‌تر از پخش‌کننده می‌کرد؛
+      // آنجا عرضِ هر کاشی ثابت است و جزئیات با ضربه تمام‌صفحه دیده می‌شود.
+      final double width = c.maxWidth >= _wideFrom
+          ? _wideTileWidth
+          : (c.maxWidth - _gap * (items.length - 1)) / items.length;
+      return Row(
+        children: [
+          for (int i = 0; i < items.length; i++) ...[
+            if (i > 0) const SizedBox(width: _gap),
+            SizedBox(width: width, child: _tile(context, items, i)),
+          ],
         ],
-      ],
-    );
+      );
+    });
   }
 
   Widget _tile(BuildContext context, List<(String, String)> items, int i) {
@@ -60,8 +73,9 @@ class LessonDrillImages extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               AspectRatio(
-                aspectRatio: 4 / 3,
-                child: AppNetworkImage(url: url, fit: BoxFit.cover),
+                aspectRatio: 3 / 2,
+                // متن و نقشه‌ی تمرین تا لبه‌ی تصویر می‌رود؛ نباید بریده شود
+                child: FullPicture(url: url),
               ),
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 7),
