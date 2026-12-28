@@ -18,6 +18,9 @@ class AppNetworkImage extends StatelessWidget {
   final String fallbackAsset;
   final BorderRadius? borderRadius;
 
+  /// اگر [url] لود نشد به ترتیب امتحان می‌شوند؛ آخرش [fallbackAsset].
+  final List<String> fallbackUrls;
+
   const AppNetworkImage({
     super.key,
     required this.url,
@@ -26,6 +29,7 @@ class AppNetworkImage extends StatelessWidget {
     this.fit = BoxFit.cover,
     this.fallbackAsset = 'assets/images/placeholder.jpg',
     this.borderRadius,
+    this.fallbackUrls = const [],
   });
 
   /// سقفِ عرضِ دیکود؛ بزرگ‌تر از این روی هیچ نمایشگری فرقی نمی‌کند.
@@ -64,7 +68,16 @@ class AppNetworkImage extends StatelessWidget {
         fit: fit,
         memCacheWidth: decodeWidth,
         placeholder: (_, __) => _skeleton(),
-        errorWidget: (_, __, ___) => _fallback(),
+        errorWidget: (_, __, ___) => fallbackUrls.isEmpty
+            ? _fallback()
+            : AppNetworkImage(
+                url: fallbackUrls.first,
+                fallbackUrls: fallbackUrls.sublist(1),
+                width: width,
+                height: height,
+                fit: fit,
+                fallbackAsset: fallbackAsset,
+              ),
       ));
     });
   }

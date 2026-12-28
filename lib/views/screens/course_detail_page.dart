@@ -12,6 +12,7 @@ import 'package:persian_ball/models/course_detail_model.dart';
 import 'package:persian_ball/services/course_progress_service.dart';
 import 'package:persian_ball/services/course_service.dart';
 import 'package:persian_ball/utils/ThousandsFormatter.dart';
+import 'package:persian_ball/utils/has_content.dart';
 import 'package:persian_ball/views/widgets/modals/add_course_to_cart_modal.dart';
 import 'package:persian_ball/bloc/cart/cart_bloc.dart';
 import 'package:persian_ball/views/widgets/detail_tabs.dart';
@@ -592,6 +593,9 @@ class _CourseDetailPageState extends State<CourseDetailPage>
               dividerColor: Colors.transparent,
               unselectedWidgetColor: AppColor.onSurfaceVariant),
           child: ExpansionTile(
+            // از بالا باز شود: با ترازِ وسط (پیش‌فرض) ردیف‌های پایینی حینِ
+            // انیمیشن از دید رد می‌شدند و کاورشان بی‌دلیل لود می‌شد.
+            expandedAlignment: Alignment.topCenter,
             // کلید شاملِ هفته‌ی باز است تا با «ادامه‌ی تماشا» همان هفته
             // باز شود.
             key: ValueKey('week_${id}_$_openWeek'),
@@ -778,14 +782,8 @@ class _CourseDetailPageState extends State<CourseDetailPage>
             borderRadius: BorderRadius.circular(6),
             child: (s.videoThumbnail ?? '').isEmpty
                 ? _sectionFallbackThumb()
-                : Image.network(
-                    _abs(s.videoThumbnail!),
-                    width: 56,
-                    height: 36,
-                    cacheWidth: 168,
-                    fit: BoxFit.cover,
-                    errorBuilder: (_, __, ___) => _sectionFallbackThumb(),
-                  ),
+                : _lazyImage(s.videoThumbnail!, 56, 36,
+                    fallback: _sectionFallbackThumb()),
           ),
         ),
       ),
@@ -801,27 +799,32 @@ class _CourseDetailPageState extends State<CourseDetailPage>
     super.dispose();
   }
 
-  Widget _weekThumb(String url) {
+  /// عکسی که فقط نزدیکِ دید لود می‌شود. همه‌ی ردیف‌های این صفحه یک‌جا
+  /// ساخته می‌شوند و کاورِ هر ویدیو ۲ تا ۳ مگابایت است.
+  Widget _lazyImage(String url, double width, double height,
+      {required Widget fallback}) {
     final blank = Container(
-        width: 64, height: 44, color: AppColor.outlineVariantDark);
-    return ClipRRect(
-      borderRadius: AppShapes.radius(AppShapes.rSm),
-      child: NearViewport(
-        recheck: _weeksMoved,
-        placeholder: blank,
-        child: Image.network(
-          _abs(url),
-          width: 64,
-          height: 44,
-          cacheWidth: 192,
-          fit: BoxFit.cover,
-          frameBuilder: (_, child, frame, sync) =>
-              sync || frame != null ? child : blank,
-          errorBuilder: (_, __, ___) => _sectionFallbackThumb(),
-        ),
+        width: width, height: height, color: AppColor.outlineVariantDark);
+    return NearViewport(
+      recheck: _weeksMoved,
+      placeholder: blank,
+      child: Image.network(
+        _abs(url),
+        width: width,
+        height: height,
+        cacheWidth: (width * 3).round(),
+        fit: BoxFit.cover,
+        frameBuilder: (_, child, frame, sync) =>
+            sync || frame != null ? child : blank,
+        errorBuilder: (_, __, ___) => fallback,
       ),
     );
   }
+
+  Widget _weekThumb(String url) => ClipRRect(
+        borderRadius: AppShapes.radius(AppShapes.rSm),
+        child: _lazyImage(url, 64, 44, fallback: _sectionFallbackThumb()),
+      );
 
   /// آواتار کوچک پشتیبان/مربی
   Widget _coachAvatar(CourseCoach coach) {
@@ -837,12 +840,9 @@ class _CourseDetailPageState extends State<CourseDetailPage>
       child: url.isEmpty
           ? const Icon(Icons.person_rounded,
               size: 14, color: AppColor.pitchGreen)
-          : Image.network(
-              _abs(url),
-              fit: BoxFit.cover,
-              errorBuilder: (_, __, ___) => const Icon(Icons.person_rounded,
-                  size: 14, color: AppColor.pitchGreen),
-            ),
+          : _lazyImage(url, 22, 22,
+              fallback: const Icon(Icons.person_rounded,
+                  size: 14, color: AppColor.pitchGreen)),
     );
   }
 
@@ -874,14 +874,9 @@ class _CourseDetailPageState extends State<CourseDetailPage>
                 color: AppColor.card,
                 shape: AppShapes.border(AppShapes.rSm),
               ),
-              child: Image.network(
-                _abs(img),
-                fit: BoxFit.cover,
-                errorBuilder: (_, __, ___) => const Icon(
-                    Icons.card_giftcard_rounded,
-                    size: 16,
-                    color: AppColor.warning),
-              ),
+              child: _lazyImage(img, 30, 30,
+                  fallback: const Icon(Icons.card_giftcard_rounded,
+                      size: 16, color: AppColor.warning)),
             ),
           const SizedBox(width: 8),
           Expanded(
@@ -944,8 +939,8 @@ class _CourseDetailPageState extends State<CourseDetailPage>
                                 children: [
                                   item.image == null || item.image!.isEmpty
                                       ? Container(width: 80, height: 80, color: AppColor.obsidianBg)
-                                      : Image.network(_abs(item.image!), width: 80, height: 80, fit: BoxFit.cover,
-                                      errorBuilder: (_, __, ___) => Image.asset('assets/images/placeholder.jpg',width: 80, height: 80, fit: BoxFit.cover)),
+                                      : _lazyImage(item.image!, 80, 80,
+                                          fallback: Image.asset('assets/images/placeholder.jpg',width: 80, height: 80, fit: BoxFit.cover)),
                                   const SizedBox(width: 12),
                                   Expanded(
                                     child: Column(
@@ -1106,15 +1101,20 @@ class _CourseDetailPageState extends State<CourseDetailPage>
       runSpacing: 8,
       children: [
         for (final path in data.superCourses) _superCourseChip(path),
+        if (hasContent(data.courseDifficulty))
         _infoChip('سطح: ${data.courseDifficulty}',
             icon: Icons.military_tech_rounded, color: AppColor.levelExpert),
+        if (data.weekCount > 0)
         _infoChip(
             'تعداد هفته: ${data.weekCount}',
             icon: Icons.calendar_month_rounded, color: AppColor.categoryBadge),
+        if (data.sectionCount > 0)
         _infoChip('تعداد سکشن: ${data.sectionCount}',
             icon: Icons.view_list_rounded, color: AppColor.pitchGreen),
+        if (data.courseDuration > 0)
         _infoChip('مدت دوره: ${_formatDuration(data.courseDuration)}',
             icon: Icons.schedule_rounded, color: AppColor.warning),
+        if (data.detail.videoCount > 0)
         _infoChip(
             'تعداد ویدیو: ${data.detail.videoCount}',
             icon: Icons.play_circle_fill_rounded, color: AppColor.danger),
@@ -1139,6 +1139,9 @@ class _CourseDetailPageState extends State<CourseDetailPage>
 
   /// توضیحات دوره و پیش‌نیاز
   Widget _descriptionBlock(CourseDetailResponse data) {
+    final bool hasDescription = hasContent(data.courseDescription);
+    final bool hasPreRequirement = hasContent(data.detail.preRequirement);
+    if (!hasDescription && !hasPreRequirement) return const SizedBox.shrink();
     // این بلوک قبلاً بدون پس‌زمینه روی milk رها بود و کنار بقیه‌ی کارت‌ها
     // یتیم دیده می‌شد؛ حالا مثل بقیه‌ی بخش‌ها داخل کارت برجسته می‌نشیند.
     return Container(
@@ -1153,6 +1156,7 @@ class _CourseDetailPageState extends State<CourseDetailPage>
       child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
+        if (hasDescription) ...[
         Text(data.isClass ? 'درباره‌ی کلاس' : 'درباره‌ی دوره',
             style: const TextStyle(
                 fontFamily: 'Estedad',
@@ -1170,7 +1174,9 @@ class _CourseDetailPageState extends State<CourseDetailPage>
             strongColor: AppColor.onSurface,
           ),
         ),
-        const SizedBox(height: 16),
+        ],
+        if (hasDescription && hasPreRequirement) const SizedBox(height: 16),
+        if (hasPreRequirement) ...[
         const Text('پیش‌نیاز',
             style: TextStyle(
                 fontFamily: 'Estedad',
@@ -1182,6 +1188,7 @@ class _CourseDetailPageState extends State<CourseDetailPage>
           style: const TextStyle(fontSize: 14, color: AppColor.onSurfaceVariant),
           strongColor: AppColor.onSurface,
         ),
+        ],
       ],
       ),
     );
@@ -1192,8 +1199,14 @@ class _CourseDetailPageState extends State<CourseDetailPage>
   /// «زمان و مکان برگزاری» فقط برای کلاس است؛ گزینه‌های دوره در پشتیبان و
   /// هدیه (مثلاً همراه با فلش) فرق دارند، نه در زمان و مکان.
   Widget _detailTabs(CourseDetailResponse data) {
+    final bool hasWeeks = data.detail.weeks.isNotEmpty;
+    final bool hasOptions = data.detail.timeAndLocation.isNotEmpty;
+    if (!hasWeeks && !hasOptions) return const SizedBox.shrink();
     return DetailTabs(
+      // تازه‌سازی ممکن است تبی را کم یا زیاد کند
+      key: ValueKey((hasWeeks, hasOptions)),
       tabs: [
+        if (hasWeeks)
         DetailTab(
             title: 'برنامه هفتگی',
             icon: Icons.calendar_month_rounded,
@@ -1208,6 +1221,7 @@ class _CourseDetailPageState extends State<CourseDetailPage>
               );
             },
           ),
+        if (hasOptions)
         DetailTab(
           title: data.isClass ? 'زمان و مکان برگزاری' : 'پشتیبان و هدیه',
           icon: data.isClass

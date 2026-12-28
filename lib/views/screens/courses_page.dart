@@ -1,5 +1,8 @@
 // lib/views/screens/courses_page.dart
 import 'dart:ui';
+import 'package:persian_ball/services/slider_service.dart';
+import 'package:persian_ball/utils/has_content.dart';
+import 'package:persian_ball/views/widgets/near_viewport.dart';
 import 'package:persian_ball/views/widgets/app_buttons.dart';
 import 'package:persian_ball/constant/app_shapes.dart';
 import 'package:flutter/material.dart';
@@ -448,7 +451,14 @@ class _CoursesPageState extends State<CoursesPage> with TickerProviderStateMixin
                         color: AppColor.goldEnd,
                         onRefresh: () async {
                           _nextUrl = null;
-                          await Future.wait([_fetch(), _fetchSuperCourses()]);
+                          await Future.wait([
+                            _fetch(),
+                            _fetchSuperCourses(),
+                            SliderService.forPage(SliderPage.academy,
+                                desktop: MediaQuery.sizeOf(context).width >=
+                                    AppBreakpoints.tablet,
+                                forceRefresh: true),
+                          ]);
                         },
                         child: AppBreakpoints.isDesktop(context)
                             ? _desktopCoursesGrid()
@@ -557,6 +567,7 @@ class _CourseCard extends StatelessWidget {
               color: AppColor.categoryBadge,
               dense: true,
             ),
+            if (hasContent(course.difficulty))
             PillTag(
               label: course.difficulty,
               icon: _difficultyIcon(course.difficulty),
@@ -893,6 +904,14 @@ class _CourseThumbnail extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (url.isEmpty) return _fallback();
+    return NearViewport(
+      placeholder: Container(
+          width: size, height: size, color: AppColor.obsidianBg),
+      child: _image(),
+    );
+  }
+
+  Widget _image() {
     return Image.network(
       url,
       width: size,

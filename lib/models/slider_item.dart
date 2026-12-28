@@ -38,6 +38,13 @@ class SliderCategory {
   static const int siteAcademyPage = 4; // site_academy_page  — دسکتاپ، دوره‌ها
   static const int siteMainHomePage = 5; // site_main_home_page — دسکتاپ، خانه
 
+  /// نسخه‌ی دسکتاپِ همان صفحه برای یک دسته‌ی موبایل؛ برای بقیه null.
+  static int? desktopOf(int category) => switch (category) {
+        appHomePage => siteMainHomePage,
+        appAcademyPage => siteAcademyPage,
+        _ => null,
+      };
+
   /// [desktop] یعنی نمایشگر بزرگ (تبلت به بالا) که نسخه‌ی `site_…` می‌گیرد.
   static int of(SliderPage page, {required bool desktop}) {
     switch (page) {

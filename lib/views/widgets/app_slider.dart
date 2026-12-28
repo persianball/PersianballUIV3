@@ -121,14 +121,19 @@ class _AppSliderState extends State<AppSlider> {
     }
     if (items.isEmpty) return const SizedBox.shrink();
 
+    // با عوض شدنِ اسلایدها کروسل از نو ساخته می‌شود؛ شماره‌ی اسلایدِ فعلی
+    // ممکن است در لیستِ تازه وجود نداشته باشد.
+    final key = ValueKey(
+        items.map((i) => i.isVideo ? i.videoUrl : i.imageUrl).join('|'));
     return hero
             ? _DesktopHero(
+                key: key,
                 items: items,
                 height: _heroHeight(context),
                 showScrollHint: widget.showScrollHint,
                 onScrollHint: widget.onScrollHint,
               )
-            : _PhoneCoverflow(items: items);
+            : _PhoneCoverflow(key: key, items: items);
   }
 }
 
@@ -204,6 +209,7 @@ const double _kCoverflowBlockHeight = _kCoverflowCardHeight + 40; // + نقاط
 
 class _DesktopHero extends StatefulWidget {
   const _DesktopHero({
+    super.key,
     required this.items,
     required this.height,
     required this.showScrollHint,
@@ -388,7 +394,7 @@ class _HeroSlide extends StatelessWidget {
 // ===================== کروسلِ کاورفلوِ موبایل =====================
 
 class _PhoneCoverflow extends StatefulWidget {
-  const _PhoneCoverflow({required this.items});
+  const _PhoneCoverflow({super.key, required this.items});
 
   final List<SliderItem> items;
 

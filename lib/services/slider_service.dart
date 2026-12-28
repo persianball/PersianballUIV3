@@ -40,7 +40,7 @@ class SliderService {
   /// کاربر در هر اجرا منتظر نماند، آخرین پاسخِ موفق روی دستگاه ذخیره می‌شود
   /// و دفعه‌ی بعد فوراً نمایش داده می‌شود؛ به‌روزرسانی در پس‌زمینه انجام
   /// می‌گیرد و وقتی رسید UI خودش تازه می‌شود.
-  static const String _diskKeyPrefix = 'slider_cache_v2_';
+  static const String _diskKeyPrefix = 'slider_cache_v3_';
 
   /// کش و درخواستِ در جریان، به تفکیکِ دسته.
   static final Map<int, List<SliderItem>> _cache = {};
@@ -72,8 +72,11 @@ class SliderService {
     if (!forceRefresh && _fresh(category)) {
       return Future.value(_cache[category]!);
     }
-    return _inFlight[category] ??=
-        _load(category).whenComplete(() => _inFlight.remove(category));
+    // بدنه‌ی {} لازم است: با => خودِ همین future برمی‌گردد و whenComplete تا
+    // ابد منتظرِ خودش می‌ماند.
+    return _inFlight[category] ??= _load(category).whenComplete(() {
+      _inFlight.remove(category);
+    });
   }
 
   /// اسلایدهای یک صفحه؛ نسخه‌ی `site_…` یا `app_…` بر اساس اندازه‌ی نمایشگر.
@@ -132,41 +135,78 @@ class SliderService {
   }
 
   static Future<List<SliderItem>> _load(int category) async {
-    final items = <SliderItem>[];
-    final rawResults = <Map<String, dynamic>>[];
-    String? url = '$_endpoint?category=$category';
-    var guard = 0;
+    final List<Map<String, dynamic>> rows;
     try {
-      while (url != null && url.isNotEmpty && guard++ < 25) {
-        final res = await http
-            .get(Uri.parse(url), headers: {'accept': 'application/json'})
-            // سرور گالری کند است؛ تایم‌اوتِ بلند فقط اسپینر را طولانی می‌کند
-            .timeout(const Duration(seconds: 8));
-        if (res.statusCode < 200 || res.statusCode >= 300) break;
-        final data =
-            jsonDecode(utf8.decode(res.bodyBytes)) as Map<String, dynamic>;
-        for (final r in (data['results'] as List? ?? const [])) {
-          if (r is Map<String, dynamic>) {
-            final item = SliderItem.fromJson(r, mediaBase);
-            // اسلاید ویدیویی تصویر لازم ندارد؛ بقیه بدون تصویر بی‌معنی‌اند.
-            if (item.imageUrl.isNotEmpty || item.isVideo) {
-              items.add(item);
-              rawResults.add(r);
-            }
-          }
-        }
-        url = data['next'] as String?;
-      }
+      final all = await _fetchRows(category);
+      final live = await _withoutMissingImages(all);
+      final fallback = SliderCategory.desktopOf(category);
+      // همه‌ی عکس‌های نسخه‌ی موبایل از سرور پاک شده‌اند: به‌جای جای خالی،
+      // اسلایدهای دسکتاپِ همان صفحه نشان داده می‌شوند.
+      rows = live.isEmpty && all.isNotEmpty && fallback != null
+          ? await _withoutMissingImages(await _fetchRows(fallback))
+          : live;
     } catch (_) {
       // شبکه/سرور در دسترس نیست: اگر کشِ قدیمی داریم همان را بده، وگرنه خالی.
       return _cache[category] ?? const [];
     }
-    items.sort((a, b) => a.sortingOrder.compareTo(b.sortingOrder));
+    final items = [for (final r in rows) SliderItem.fromJson(r, mediaBase)]
+      ..sort((a, b) => a.sortingOrder.compareTo(b.sortingOrder));
     _cache[category] = items;
     _cacheAt[category] = DateTime.now();
-    unawaited(_saveToDisk(category, rawResults));
+    unawaited(_saveToDisk(category, rows));
     if (!_updates.isClosed) _updates.add(category);
     return items;
+  }
+
+  /// اسلایدهایی که فایلِ عکسشان روی سرور نیست (۴۰۴) کنار گذاشته می‌شوند؛
+  /// وگرنه کاربر به‌جای بنر عکسِ پیش‌فرض می‌بیند. خطای شبکه یعنی نمی‌دانیم،
+  /// پس اسلاید می‌ماند.
+  static Future<List<Map<String, dynamic>>> _withoutMissingImages(
+      List<Map<String, dynamic>> rows) async {
+    final exists = await Future.wait(rows.map((r) async {
+      final item = SliderItem.fromJson(r, mediaBase);
+      if (item.isVideo) return true;
+      try {
+        final res = await http
+            .head(Uri.parse(item.imageUrl))
+            .timeout(const Duration(seconds: 5));
+        return res.statusCode != 404 && res.statusCode != 410;
+      } catch (_) {
+        return true;
+      }
+    }));
+    return [
+      for (int i = 0; i < rows.length; i++)
+        if (exists[i]) rows[i],
+    ];
+  }
+
+  static Future<List<Map<String, dynamic>>> _fetchRows(int category) async {
+    final rows = <Map<String, dynamic>>[];
+    String? url = '$_endpoint?category=$category';
+    var guard = 0;
+    while (url != null && url.isNotEmpty && guard++ < 25) {
+      final res = await http
+          .get(Uri.parse(url), headers: {'accept': 'application/json'})
+          // سرور گالری کند است؛ تایم‌اوتِ بلند فقط اسپینر را طولانی می‌کند
+          .timeout(const Duration(seconds: 8));
+      if (res.statusCode < 200 || res.statusCode >= 300) {
+        // خطای سرور نباید اسلایدهای کش‌شده را با لیستِ خالی عوض کند
+        if (rows.isEmpty) throw Exception('slider ${res.statusCode}');
+        break;
+      }
+      final data =
+          jsonDecode(utf8.decode(res.bodyBytes)) as Map<String, dynamic>;
+      for (final r in (data['results'] as List? ?? const [])) {
+        if (r is Map<String, dynamic>) {
+          final item = SliderItem.fromJson(r, mediaBase);
+          // اسلاید ویدیویی تصویر لازم ندارد؛ بقیه بدون تصویر بی‌معنی‌اند.
+          if (item.imageUrl.isNotEmpty || item.isVideo) rows.add(r);
+        }
+      }
+      url = data['next'] as String?;
+    }
+    return rows;
   }
 
   static Future<void> _saveToDisk(

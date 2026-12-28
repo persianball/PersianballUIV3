@@ -15,10 +15,6 @@ class ProductBloc extends Bloc<ProductEvent, ProductState> {
       try {
         final products = await ProductService.fetchProducts();
         emit(ProductLoaded(products));
-        // لیست منتظرِ قیمت‌های جاافتاده نمی‌ماند؛ وقتی رسیدند کارت‌ها تازه
-        // می‌شوند.
-        final filled = await ProductService.fillMissingPrices(products);
-        if (!identical(filled, products)) emit(ProductLoaded(filled));
       } catch (e) {
         emit(ProductError(e.toString()));
       }

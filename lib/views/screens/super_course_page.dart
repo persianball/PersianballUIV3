@@ -4,6 +4,7 @@
 // هر دوره صفحه‌ی خودش را دارد (برنامه‌ی هفتگی، ویدیوها، خرید)، پس ضربه روی
 // هر گام همان /course/<id> را باز می‌کند.
 import 'package:flutter/material.dart';
+import 'package:persian_ball/views/widgets/near_viewport.dart';
 import 'package:persian_ball/constant/app_breakpoints.dart';
 import 'package:persian_ball/constant/app_color.dart';
 import 'package:persian_ball/constant/app_shapes.dart';
@@ -293,10 +294,14 @@ class _SuperCoursePageState extends State<SuperCoursePage> {
                   child: SizedBox(
                     width: 60,
                     height: 60,
-                    child: AppNetworkImage(
-                      url: image.isEmpty ? null : image,
-                      fit: BoxFit.cover,
-                      fallbackAsset: 'assets/images/course_not_found.jpg',
+                    child: NearViewport(
+                      placeholder:
+                          const ColoredBox(color: AppColor.outlineVariantDark),
+                      child: AppNetworkImage(
+                        url: image.isEmpty ? null : image,
+                        fit: BoxFit.cover,
+                        fallbackAsset: 'assets/images/course_not_found.jpg',
+                      ),
                     ),
                   ),
                 ),

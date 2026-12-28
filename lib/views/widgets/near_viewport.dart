@@ -31,16 +31,38 @@ class NearViewport extends StatefulWidget {
 class _NearViewportState extends State<NearViewport> {
   Listenable? _source;
   bool _shown = false;
+  bool _checkQueued = false;
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     if (_shown) return;
-    _source?.removeListener(_check);
-    _source = Listenable.merge(
-        [Scrollable.maybeOf(context)?.position, widget.recheck])
-      ..addListener(_check);
+    _source?.removeListener(_onMoved);
+    // همه‌ی اسکرول‌های بالاسر: لیستِ shrinkWrapِ داخلِ صفحه خودش اسکرول
+    // نمی‌خورد و فقط صفحه جابه‌جا می‌شود.
+    final positions = <Listenable?>[widget.recheck];
+    var scrollable = Scrollable.maybeOf(context);
+    while (scrollable != null) {
+      positions.add(scrollable.position);
+      scrollable = Scrollable.maybeOf(scrollable.context);
+    }
+    _source = Listenable.merge(positions)..addListener(_onMoved);
     WidgetsBinding.instance.addPostFrameCallback((_) => _check());
+  }
+
+  /// خبرِ اسکرول پیش از چیدمانِ تازه می‌رسد و جای ویجت هنوز قدیمی است؛ پس
+  /// بعد از همان فریم هم دوباره سنجیده می‌شود. بدونِ این، با یک پرشِ بزرگ
+  /// (چرخِ ماوس، کلیدِ End) عکس‌های داخلِ دید خالی می‌ماندند.
+  void _onMoved() {
+    _check();
+    if (_shown || _checkQueued) return;
+    _checkQueued = true;
+    WidgetsBinding.instance
+      ..addPostFrameCallback((_) {
+        _checkQueued = false;
+        _check();
+      })
+      ..ensureVisualUpdate();
   }
 
   void _check() {
@@ -53,14 +75,14 @@ class _NearViewportState extends State<NearViewport> {
         top + box.size.height < -widget.margin) {
       return;
     }
-    _source?.removeListener(_check);
+    _source?.removeListener(_onMoved);
     _source = null;
     setState(() => _shown = true);
   }
 
   @override
   void dispose() {
-    _source?.removeListener(_check);
+    _source?.removeListener(_onMoved);
     super.dispose();
   }
 

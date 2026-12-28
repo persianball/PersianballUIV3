@@ -1,4 +1,5 @@
 import 'package:characters/characters.dart';
+import 'package:persian_ball/utils/has_content.dart';
 import 'package:persian_ball/utils/json_parse.dart';
 
 // core/model/Product.dart
@@ -30,22 +31,6 @@ class Product {
     required this.images,
     required this.similarProducts,
   });
-
-  /// همین محصول با قیمتِ داده‌شده.
-  Product withPrice(int price, int? discountPercentage) => Product(
-        id: id,
-        image: image,
-        price: price,
-        discountPercentage: discountPercentage,
-        category: category,
-        nameFarsi: nameFarsi,
-        nameEnglish: nameEnglish,
-        description: description,
-        published: published,
-        createdAt: createdAt,
-        images: images,
-        similarProducts: similarProducts,
-      );
 
   factory Product.fromJson(Map<String, dynamic> json) {
     return Product(
@@ -120,16 +105,23 @@ class ProductDetail {
       images: List<String>.from(json['images'] ?? []),
       price: json['price'],
       discountPercentage: json['discount_percentage'],
-      variants: (json['variants'] as List).map((v) => ProductVariant.fromJson(v)).toList(),
+      variants: (json['variants'] as List? ?? const []).map((v) => ProductVariant.fromJson(v)).toList(),
       video: json['video'],
       videoThumbnail: json['video_thumbnail'],
       category: Category.fromJson(json['category']),
-      similarProducts: (json['simillar_products'] as List).map((v) => SimilarProduct.fromJson(v)).toList(),
+      similarProducts: (json['simillar_products'] as List? ?? const []).map((v) => SimilarProduct.fromJson(v)).toList(),
       avgRate: (json['avg_rate'] ?? 0.0).toDouble(),
       ratingDistribution: _ratingDistributionFrom(json['rating_distribution']),
-      comments: (json['comments'] as List).map((v) => ProductComment.fromJson(v)).toList(),
+      // تازه‌ترین نظر اول؛ بک‌اند از قدیم به جدید می‌فرستد
+      comments: (json['comments'] as List? ?? const [])
+          .map((v) => ProductComment.fromJson(v))
+          .toList()
+        ..sort((a, b) => b.createAt.compareTo(a.createAt)),
       editor: json['editor'] ?? "",
-      faqs: (json['faqs'] as List).map((v) => FaqItem.fromJson(v)).toList(),
+      faqs: (json['faqs'] as List? ?? const [])
+          .map((v) => FaqItem.fromJson(v))
+          .where((f) => hasContent(f.question) && hasContent(f.answer))
+          .toList(),
     );
   }
 }
@@ -142,8 +134,8 @@ class FaqItem {
 
   factory FaqItem.fromJson(Map<String, dynamic> json) {
     return FaqItem(
-        question: json['question'],
-        answer: json['answer'],
+        question: (json['question'] ?? '').toString(),
+        answer: (json['answer'] ?? '').toString(),
     );
   }
 }
@@ -170,11 +162,15 @@ class ProductComment {
   /// ممکن است خالی باشد.
   final String username;
 
+  /// امتیازِ ۱ تا ۵ همین نظر. بک‌اند هنوز این را نمی‌فرستد (null).
+  final int? rating;
+
   ProductComment({
     required this.text,
     required this.adminResponse,
     required this.createAt,
     this.username = '',
+    this.rating,
   });
 
   /// بعضی نام‌های کاربری شماره‌ی موبایل‌اند (مثل 09034024306) و نمایشِ کاملشان
@@ -202,6 +198,7 @@ class ProductComment {
       adminResponse: (json['admin_response'] ?? '').toString(),
       createAt: (json['created_at'] ?? '').toString(),
       username: (json['username'] ?? '').toString(),
+      rating: asInt(json['rating']),
     );
   }
 }
@@ -347,9 +344,9 @@ class SimilarProduct {
     return SimilarProduct(
       id: json['id'],
       nameFarsi: json['name_farsi'],
-      nameEnglish: json['name_english'],
+      nameEnglish: json['name_english'] ?? '',
       images: List<String>.from(json['images'] ?? []),
-      image: json['image'],
+      image: json['image'] ?? '',
       discountPercentage: json['discount_percentage'],
       price: json['price'],
     );

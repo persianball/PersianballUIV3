@@ -57,12 +57,14 @@ Map<String, dynamic> _course(int id, {required int category}) => {
       },
     };
 
-Future<void> _open(WidgetTester t, int id, int category) async {
+Future<void> _open(WidgetTester t, int id, int category,
+    {Map<String, dynamic> Function(Map<String, dynamic>)? edit}) async {
   t.view.physicalSize = const Size(420, 2600);
   t.view.devicePixelRatio = 1;
   addTearDown(t.view.reset);
+  final course = _course(id, category: category);
   final client = MockClient((_) async => http.Response.bytes(
-      utf8.encode(jsonEncode(_course(id, category: category))), 200));
+      utf8.encode(jsonEncode(edit?.call(course) ?? course)), 200));
   await http.runWithClient(() async {
     await t.pumpWidget(BlocProvider(
       create: (_) => CartBloc(),
@@ -122,5 +124,28 @@ void main() {
     expect(find.text('مکان: شرق'), findsOneWidget);
     expect(find.text('زمان برگزاری: یک‌شنبه ۱۸:۳۰'), findsOneWidget);
     expect(find.text('پشتیبان و هدیه'), findsNothing);
+  });
+
+  testWidgets('فیلدهای خالیِ دوره نمایش داده نمی‌شوند', (t) async {
+    await _open(t, 9103, 1,
+        edit: (c) => {
+              ...c,
+              'course_description': null,
+              'course_difficulty': null,
+              'week_count': null,
+              'detail': {
+                ...c['detail'] as Map<String, dynamic>,
+                'pre_requirement': null,
+                'time_and_location': null,
+              },
+            });
+    expect(find.text('درباره‌ی دوره'), findsNothing);
+    expect(find.text('پیش‌نیاز'), findsNothing);
+    expect(find.textContaining('سطح:'), findsNothing);
+    expect(find.textContaining('تعداد هفته'), findsNothing);
+    expect(find.textContaining('مدت دوره'), findsNothing);
+    expect(find.text('پشتیبان و هدیه'), findsNothing);
+    expect(find.text('برنامه هفتگی'), findsOneWidget);
+    expect(find.text('تعداد سکشن: 2'), findsOneWidget);
   });
 }

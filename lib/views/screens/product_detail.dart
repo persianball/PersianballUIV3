@@ -2,7 +2,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:persian_ball/utils/has_content.dart';
 import 'package:persian_ball/utils/stock_limit.dart';
+import 'package:persian_ball/utils/video_thumbnail.dart';
 import 'package:persian_ball/constant/app_breakpoints.dart';
 import 'package:persian_ball/utils/login_prompt.dart';
 import 'package:persian_ball/constant/app_color.dart';
@@ -23,6 +25,7 @@ import 'package:persian_ball/views/widgets/html_description_image.dart';
 import 'package:persian_ball/views/widgets/cart_drop_animation.dart';
 import 'package:persian_ball/views/widgets/cart_pop_button.dart';
 import 'package:persian_ball/views/widgets/modals/add_to_cart_modal.dart';
+import 'package:persian_ball/views/widgets/product_intro_video.dart';
 import 'package:persian_ball/views/widgets/product_reviews_section.dart';
 import 'package:persian_ball/views/widgets/selectable_circle_size.dart';
 import 'package:persian_ball/views/widgets/shoe_size_guide.dart';
@@ -743,8 +746,10 @@ class _ProductDetailViewState extends State<ProductDetailView>
     // محصول برای کلید انیمیشن استفاده می‌شود.
     final int variantKey = variant?.id ?? product.id;
     final images = _galleryImages(product, variant);
-    final video = (variant?.video ?? product.video);
-    final hasVideo = video != null && video.isNotEmpty;
+    // آلبوم فقط ویدیوی همین رنگ را دارد؛ ویدیوی کلِ محصول باکسِ خودش را
+    // دارد (ProductIntroVideo).
+    final video = variant?.video;
+    final hasVideo = video != null && hasContent(video);
 
     // آخرین آیتم ریل، ویدیو است (اگر وجود داشته باشد)
     final int itemCount = images.length + (hasVideo ? 1 : 0);
@@ -892,7 +897,14 @@ class _ProductDetailViewState extends State<ProductDetailView>
                   child: _buildThumbRail(
                     images: images,
                     selected: index,
-                    video: hasVideo ? video : null,
+                    videoThumbs: hasVideo
+                        ? [
+                            ...videoThumbnailCandidates(video),
+                            if (variant != null)
+                              if (_variantThumb(variant) case final thumb?)
+                                thumb,
+                          ]
+                        : null,
                     variantId: variantKey,
                   ),
                 ),
@@ -907,7 +919,9 @@ class _ProductDetailViewState extends State<ProductDetailView>
   Widget _buildThumbRail({
     required List<String> images,
     required int selected,
-    required String? video,
+
+    /// آدرس‌های کاورِ ویدیو به ترتیبِ امتحان؛ null یعنی این رنگ ویدیو ندارد
+    required List<String>? videoThumbs,
     required int variantId,
   }) {
     return ListView(
@@ -926,15 +940,23 @@ class _ProductDetailViewState extends State<ProductDetailView>
               height: double.infinity,
             ),
           ),
-        if (video != null)
+        if (videoThumbs != null)
           _thumb(
             selected: selected == images.length,
             onTap: () => setState(() => _carouselIndex = images.length),
-            child: Container(
-              color: AppColor.card,
-              alignment: Alignment.center,
-              child: const Icon(Icons.play_circle_fill_rounded,
-                  color: AppColor.pitchGreen, size: 30),
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                AppNetworkImage(
+                  url: videoThumbs.firstOrNull,
+                  fallbackUrls: videoThumbs.skip(1).toList(),
+                ),
+                const ColoredBox(color: Color(0x40000000)),
+                const Center(
+                  child: Icon(Icons.play_circle_fill_rounded,
+                      color: Colors.white, size: 30),
+                ),
+              ],
             ),
           ),
       ],
@@ -1182,7 +1204,7 @@ class _ProductDetailViewState extends State<ProductDetailView>
                 desktopActions,
               ],
 
-              if ((product.description ?? '').trim().isNotEmpty) ...[
+              if (hasContent(product.description)) ...[
                 const SizedBox(height: 18),
                 const Text(
                   'توضیحات',
@@ -1225,6 +1247,17 @@ class _ProductDetailViewState extends State<ProductDetailView>
         textDirection: TextDirection.rtl,
         child: Column(
           children: [
+            if (hasContent(product.video)) ...[
+              ProductIntroVideo(
+                key: ValueKey(product.video),
+                videoUrl: product.video!,
+                posterUrl: hasContent(product.videoThumbnail)
+                    ? '${URLs.baseUrl}${product.videoThumbnail}'
+                    : null,
+              ),
+              const SizedBox(height: 12),
+            ],
+            if (hasContent(product.editor))
             AccordionSection(
               title: 'توضیحات کامل',
               icon: Icons.description_outlined,

@@ -12,6 +12,18 @@
         "49233"
       ],
       "port": 49233
+    },
+    {
+      "name": "pages-sim",
+      "runtimeExecutable": "python3",
+      "runtimeArgs": [
+        "-m",
+        "http.server",
+        "49300",
+        "--directory",
+        "build/pages-sim"
+      ],
+      "port": 49300
     }
   ]
 }

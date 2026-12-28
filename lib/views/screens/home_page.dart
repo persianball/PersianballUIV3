@@ -1,3 +1,4 @@
+import 'dart:ui' show PointerDeviceKind;
 // views/screens/home_page.dart
 import 'dart:async';
 
@@ -24,6 +25,9 @@ import '../../bloc/product/product_bloc.dart';
 import '../../models/ProductModel.dart';
 import '../../services/catalog_service.dart';
 import '../../services/notification_service.dart';
+import 'package:persian_ball/services/slider_service.dart';
+import 'package:persian_ball/utils/has_content.dart';
+import 'package:persian_ball/views/widgets/near_viewport.dart';
 import 'package:persian_ball/services/user_message_service.dart';
 import 'catalog_page.dart';
 import 'course_detail_page.dart';
@@ -194,7 +198,11 @@ class _HomePageState extends State<HomePage> {
                 return RefreshIndicator(
                   color: AppColor.pitchGreen,
                   backgroundColor: AppColor.card,
-                  onRefresh: reloadHomePage,
+                  onRefresh: () => Future.wait<void>([
+                    reloadHomePage(),
+                    SliderService.forPage(SliderPage.home,
+                        desktop: isBigScreen, forceRefresh: true),
+                  ]),
                   child: NotificationListener<ScrollEndNotification>(
                   onNotification: (n) {
                     if (isBigScreen && n.depth == 0) _snapHero(heroHeight);
@@ -670,6 +678,13 @@ class _HomePageState extends State<HomePage> {
 
   // ==== دوره‌ی ویژه (CourseService موجود) ====
 
+  /// این بخش پایین‌تر از گریدِ محصولات است؛ عکسش تا نزدیکِ دید لود نمی‌شود.
+  Widget _featuredCourseImage(Course course) => NearViewport(
+        placeholder: const ColoredBox(
+            color: AppColor.cardMuted, child: SizedBox.expand()),
+        child: AppNetworkImage(url: _abs(course.image)),
+      );
+
   Widget _buildFeaturedCourse(Course course, bool isDesktop) {
     final price = course.discountPercentage > 0
         ? (course.coursePrice * (1 - course.discountPercentage / 100)).toInt()
@@ -685,6 +700,7 @@ class _HomePageState extends State<HomePage> {
             spacing: 6,
             runSpacing: 6,
             children: [
+              if (hasContent(course.difficulty))
               PillTag(
                   label: course.difficulty,
                   icon: Icons.sports_soccer,
@@ -702,14 +718,16 @@ class _HomePageState extends State<HomePage> {
           Text(course.nameFarsi,
               style: AppTextStyles.headlineMd.copyWith(
                   fontSize: isDesktop ? 20 : 16, color: AppColor.ink)),
-          SizedBox(height: isDesktop ? 8 : 4),
-          Text(
-            course.description,
-            maxLines: isDesktop ? 3 : 2,
-            overflow: TextOverflow.ellipsis,
-            style: AppTextStyles.bodyMd
-                .copyWith(fontSize: isDesktop ? 13 : 12),
-          ),
+          if (hasContent(course.description)) ...[
+            SizedBox(height: isDesktop ? 8 : 4),
+            Text(
+              course.description,
+              maxLines: isDesktop ? 3 : 2,
+              overflow: TextOverflow.ellipsis,
+              style: AppTextStyles.bodyMd
+                  .copyWith(fontSize: isDesktop ? 13 : 12),
+            ),
+          ],
           SizedBox(height: isDesktop ? 18 : 12),
           Row(
             children: [
@@ -748,7 +766,7 @@ class _HomePageState extends State<HomePage> {
                 flex: 5,
                 child: AspectRatio(
                   aspectRatio: 16 / 9,
-                  child: AppNetworkImage(url: _abs(course.image)),
+                  child: _featuredCourseImage(course),
                 ),
               ),
               Expanded(flex: 7, child: info),
@@ -758,7 +776,7 @@ class _HomePageState extends State<HomePage> {
             children: [
               AspectRatio(
                 aspectRatio: 16 / 9,
-                child: AppNetworkImage(url: _abs(course.image)),
+                child: _featuredCourseImage(course),
               ),
               info,
             ],
@@ -835,17 +853,22 @@ class _HomePageState extends State<HomePage> {
             ),
             SizedBox(
               height: listHeight,
-              child: ListView.separated(
-                scrollDirection: Axis.horizontal,
-                // در دسکتاپ کارت‌های اسکرول‌شده نباید بیرون کارتِ بخش،
-                // روی حاشیه‌ی صفحه کشیده شوند.
-                clipBehavior: isDesktop ? Clip.hardEdge : Clip.none,
-                padding: EdgeInsets.fromLTRB(innerPad, 6, innerPad, 16),
-                itemCount: products.length,
-                separatorBuilder: (_, i) => const SizedBox(width: 12),
-                itemBuilder: (_, index) => SizedBox(
-                  width: itemWidth,
-                  child: ProductGridCard(product: products[index]),
+              // فلاتر کشیدنِ لیست با ماوس را پیش‌فرض خاموش دارد؛ بدونِ این،
+              // ردیف در دسکتاپ اصلاً اسکرول نمی‌شد.
+              child: ScrollConfiguration(
+                behavior: ScrollConfiguration.of(context).copyWith(
+                    dragDevices: PointerDeviceKind.values.toSet()),
+                child: ListView.separated(
+                  scrollDirection: Axis.horizontal,
+                  // کارت‌های اسکرول‌شده نباید از کادرِ بخش بیرون بزنند
+                  clipBehavior: Clip.hardEdge,
+                  padding: EdgeInsets.fromLTRB(innerPad, 6, innerPad, 16),
+                  itemCount: products.length,
+                  separatorBuilder: (_, i) => const SizedBox(width: 12),
+                  itemBuilder: (_, index) => SizedBox(
+                    width: itemWidth,
+                    child: ProductGridCard(product: products[index]),
+                  ),
                 ),
               ),
             ),
