@@ -3,7 +3,6 @@ import 'dart:convert';
 import 'package:equatable/equatable.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:http/http.dart' as http;
-import 'package:persian_ball/services/auth_service.dart';
 
 import '../../constant/urls.dart';
 
@@ -29,28 +28,17 @@ class VerifyOtpBloc extends Bloc<VerifyOtpEvent, VerifyOtpState> {
           body['mobile_number'] = event.mobileNumber!;
         }
 
-        print(body);
-        print(apiUrl);
         final response = await http.post(
           Uri.parse(apiUrl),
           headers: {'Content-Type': 'application/json'},
           body: jsonEncode(body),
         );
-        print(response.body);
-        print(response.statusCode);
         if (response.statusCode == 200 || response.statusCode == 201) {
+          // توکنِ این پاسخ ذخیره نمی‌شود: اپ با توکنِ ورود کار می‌کند
+          // (POST user/login/) و صفحه بعد از تأیید با آن وارد می‌شود.
           final data = jsonDecode(response.body);
-          final token = data['extra']['access'];
-          final refresh = data['extra']['refresh'];
-          if (token != null) {
-            await AuthService.saveTokens(token, refresh);
-            emit(VerifyOtpSuccess(data));
-          }else{
-            final message = data['message'] ?? 'ثبت نام با مشکل مواجه شده است لطفا دوباره تلاش کنید.';
-            emit(VerifyOtpFailure(message));
-          }
-
-
+          emit(VerifyOtpSuccess(
+              data is Map<String, dynamic> ? data : const {}));
         } else {
           final error = jsonDecode(response.body);
           final message = error['message'] ?? 'کد وارد شده نامعتبر است';

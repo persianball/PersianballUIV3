@@ -47,10 +47,6 @@ class AuthService {
         'password': password,
       }),
     );
-    print(jsonEncode({
-      'username': username,
-      'password': password,
-    }));
 
 
     if (response.statusCode == 200) {
@@ -243,7 +239,6 @@ class AuthService {
         headers: {'Content-Type': 'application/json'},
         body: jsonEncode(body),
       );
-      print(body);
       if (response.statusCode == 201 || response.statusCode == 200) {
         final data = jsonDecode(response.body);
 

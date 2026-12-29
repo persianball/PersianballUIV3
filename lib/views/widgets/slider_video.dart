@@ -4,10 +4,12 @@
 // دکمه‌ی توقف و تمام‌صفحه‌ی Chewie اینجا فقط شلوغی بود. ویدیو بی‌صدا و
 // خودکار پخش می‌شود، کامل و بدونِ برش دیده می‌شود و تنها کنترل یک دکمه‌ی
 // صدا در گوشه‌ی بالا-راست است.
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:video_player/video_player.dart';
 
 import 'package:persian_ball/constant/app_color.dart';
+import 'package:persian_ball/services/hls_quality.dart';
 import 'package:persian_ball/views/widgets/full_picture.dart';
 
 class SliderVideo extends StatefulWidget {
@@ -119,8 +121,24 @@ class _SliderVideoState extends State<SliderVideo> {
     }
   }
 
+  /// روی گوشی اسلایدر کوچک است؛ پخش‌کننده‌ی خودکار تا ۱۰۸۰p بالا می‌رفت و
+  /// دیکودِ بی‌وقفه‌اش گوشی را گرم می‌کرد. همان ویدیو با سقفِ ۴۸۰p.
+  static const int _phoneHeight = 480;
+
+  Future<String> _source(String url) async {
+    final bool handheld = defaultTargetPlatform == TargetPlatform.android ||
+        defaultTargetPlatform == TargetPlatform.iOS;
+    if (!handheld || !HlsQuality.isHls(url)) return url;
+    final variants = await HlsQuality.variants(url);
+    return HlsQuality.closest(variants, _phoneHeight)?.url ?? url;
+  }
+
   Future<void> _init() async {
-    final vc = VideoPlayerController.networkUrl(Uri.parse(widget.videoUrl));
+    final String url = widget.videoUrl;
+    final source = await _source(url);
+    // در این فاصله ممکن است اسلاید عوض یا بسته شده باشد
+    if (!mounted || url != widget.videoUrl) return;
+    final vc = VideoPlayerController.networkUrl(Uri.parse(source));
     try {
       await vc.initialize();
       if (!mounted) {

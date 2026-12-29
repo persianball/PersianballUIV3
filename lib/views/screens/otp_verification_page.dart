@@ -8,7 +8,11 @@ import 'package:persian_ball/core/main_tabs.dart';
 import 'package:pin_code_fields/pin_code_fields.dart';
 import 'package:persian_ball/views/widgets/page_container.dart';
 
+import '../../bloc/login/login_bloc.dart';
 import '../../bloc/otp/verify_otp_bloc.dart';
+import 'package:persian_ball/services/auth_service.dart';
+import 'package:persian_ball/utils/digits.dart';
+import 'package:persian_ball/views/screens/login_page.dart';
 import 'package:persian_ball/views/widgets/auth_background.dart';
 
 class OTPVerificationPage extends StatefulWidget {
@@ -17,12 +21,19 @@ class OTPVerificationPage extends StatefulWidget {
   final String? email;
   final String? mobileNumber;
 
+  /// فقط بعد از ثبت‌نام: با همین‌ها کاربر وارد می‌شود و به پروفایل می‌رود.
+  /// بدونِ آن‌ها (تأییدِ راهِ تماسِ کاربرِ واردشده) صفحه فقط بسته می‌شود.
+  final String? username;
+  final String? password;
+
   const OTPVerificationPage({
     Key? key,
     required this.destination,
     required this.isEmail,
     this.email,
     this.mobileNumber,
+    this.username,
+    this.password,
   }) : super(key: key);
   @override
   _OTPVerificationPageState createState() => _OTPVerificationPageState();
@@ -49,8 +60,43 @@ class _OTPVerificationPageState extends State<OTPVerificationPage> {
   }
 
   String _maskMobile(String mobile) {
-    if (mobile.length < 4) return mobile;
-    return '${mobile.substring(0, 4)}****${mobile.substring(mobile.length - 2)}';
+    if (mobile.length <= 6) return mobile;
+    return '${mobile.substring(0, 4)}${'*' * (mobile.length - 6)}'
+        '${mobile.substring(mobile.length - 2)}';
+  }
+
+  /// کد درست بود: حسابِ تازه وارد می‌شود و پروفایل برای تکمیلِ اطلاعات باز
+  /// می‌شود. اگر ورود نشد، کاربر به صفحه‌ی ورود می‌رود.
+  Future<void> _afterVerified(BuildContext context) async {
+    final navigator = Navigator.of(context);
+    final String? username = widget.username;
+    final String? password = widget.password;
+    if (username == null || password == null) {
+      navigator.pop(true);
+      return;
+    }
+    final loginBloc = context.read<LoginBloc>();
+    final messenger = ScaffoldMessenger.of(context);
+    bool signedIn = false;
+    try {
+      signedIn =
+          (await AuthService.login(username, password))['success'] == true;
+    } catch (_) {}
+    if (!mounted) return;
+
+    // وضعیتِ ورودِ سراسری (و ثبتِ دستگاه برای پوش) از توکنِ تازه خبردار شود
+    if (signedIn) loginBloc.add(CheckAuthStatus());
+    navigator.pushAndRemoveUntil(
+        MainTabsRoute(settings: const RouteSettings(name: '/profile')),
+        (_) => false);
+    if (!signedIn) {
+      messenger.showSnackBar(const SnackBar(
+        content: Text('حسابِ شما ساخته شد؛ لطفاً وارد شوید',
+            style: TextStyle(fontFamily: 'Estedad')),
+      ));
+      navigator.push(MaterialPageRoute(
+          builder: (_) => LoginPage(popOnSuccess: true)));
+    }
   }
 
   @override
@@ -165,7 +211,8 @@ class _OTPVerificationPageState extends State<OTPVerificationPage> {
                     children: [
                       TextSpan(text: 'کد یکبار مصرف به '),
                       TextSpan(
-                        text: _maskedDestination,
+                        // چپ‌به‌راست، وگرنه در متنِ فارسی دو سرِ شماره جابه‌جا می‌شود
+                        text: '\u2066$_maskedDestination\u2069',
                         style: TextStyle(
                           color: AppColor.goldEnd,
                           fontWeight: FontWeight.w700,
@@ -183,12 +230,23 @@ class _OTPVerificationPageState extends State<OTPVerificationPage> {
           // OTP Field
           BlocBuilder<VerifyOtpBloc, VerifyOtpState>(
             builder: (context, state) {
-              return PinCodeTextField(
+              // رقم‌های کد چپ‌به‌راست پر می‌شوند. filled: false وگرنه فیلدِ
+              // پنهانِ داخلِ بسته رنگِ تمِ فیلدها را می‌گیرد و پشتِ خانه‌ها
+              // یک مستطیلِ سفید می‌افتد.
+              return Theme(
+                data: Theme.of(context).copyWith(
+                    inputDecorationTheme: const InputDecorationTheme()),
+                child: Directionality(
+                  textDirection: TextDirection.ltr,
+                  child: PinCodeTextField(
                 appContext: context,
                 // بدونِ این، دکمه‌ی «تایید» همیشه کد را خالی می‌دید
                 controller: _otpController,
                 length: 5,
                 keyboardType: TextInputType.number,
+                // صفحه‌کلیدِ فارسی رقمِ فارسی می‌فرستد؛ سرور لاتین می‌خواهد
+                inputFormatters: const [EnglishDigitsFormatter()],
+                backgroundColor: Colors.transparent,
                 animationType: AnimationType.fade,
                 pinTheme: PinTheme(
                   shape: PinCodeFieldShape.box,
@@ -218,18 +276,14 @@ class _OTPVerificationPageState extends State<OTPVerificationPage> {
                         ),
                       );
                 },
-              );
+              )));
             },
           ),
 
           // Error Message
           BlocConsumer<VerifyOtpBloc, VerifyOtpState>(
             listener: (context, state) {
-              if (state is VerifyOtpSuccess) {
-                Navigator.of(context).pushReplacement(
-                  MainTabsRoute(),
-                );
-              }
+              if (state is VerifyOtpSuccess) _afterVerified(context);
             },
             builder: (context, state) {
               if (state is VerifyOtpFailure) {

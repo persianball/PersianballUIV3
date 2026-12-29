@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:persian_ball/constant/app_color.dart';
 
@@ -53,6 +54,12 @@ class _AnimatedGradientBackgroundState extends State<AnimatedGradientBackground>
   /// شمارشِ تیک‌ها، تا بعد از مکث (تبِ پنهان) پرش نکند و همیشه هم‌فاز
   /// بماند.
   double _t = 0;
+
+  /// روی گوشی ثابت است: هر گام کلِ صفحه را از نو رسم می‌کرد، آن هم بیشترِ
+  /// وقت‌ها پشتِ تصویرِ پس‌زمینه، و گوشی را گرم می‌کرد.
+  static bool get _handheld =>
+      defaultTargetPlatform == TargetPlatform.android ||
+      defaultTargetPlatform == TargetPlatform.iOS;
   final Stopwatch _clock = Stopwatch();
 
   @override
@@ -82,6 +89,7 @@ class _AnimatedGradientBackgroundState extends State<AnimatedGradientBackground>
   }
 
   void _start() {
+    if (_handheld) return;
     _timer ??= Timer.periodic(_step, (_) {
       if (!mounted) return;
       setState(() => _t = _progress());
@@ -111,7 +119,7 @@ class _AnimatedGradientBackgroundState extends State<AnimatedGradientBackground>
     final bool reduceMotion =
         MediaQuery.maybeOf(context)?.disableAnimations ?? false;
 
-    if (reduceMotion) {
+    if (reduceMotion || _handheld) {
       return _StaticLayer(colors: _lerpStops(0), child: widget.child);
     }
 

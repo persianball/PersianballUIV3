@@ -178,8 +178,10 @@ class _LockMedallionState extends State<_LockMedallion>
     final reduce = MediaQuery.maybeOf(context)?.disableAnimations ?? false;
     if (reduce) {
       _c.stop();
-    } else if (!_c.isAnimating) {
-      _c.repeat();
+    } else if (!_c.isAnimating && !_c.isCompleted) {
+      // چند تپش و بس: انیمیشنِ بی‌پایان تاریِ پشتش را هر فریم از نو حساب
+      // می‌کرد و گوشی را گرم می‌کرد
+      _c.repeat(count: 3);
     }
   }
 

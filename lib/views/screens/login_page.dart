@@ -72,13 +72,15 @@ class _LoginPageState extends State<LoginPage> {
           child: Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Text(
+              Flexible(
+                child: Text(
                 'حساب کاربری ندارید؟',
                 style: TextStyle(
                   fontFamily: 'Estedad',
                   color: AppColor.onSurface,
                   fontSize: 14,
                   fontWeight: FontWeight.w500,
+                ),
                 ),
               ),
               SizedBox(width: 8),

@@ -36,7 +36,7 @@ class AppBackground extends StatelessWidget {
   static double _scrimAlpha(AppBackdrop backdrop, bool desktop) {
     if (backdrop == AppBackdrop.main) return 0.12;
     // ورود در دسکتاپ فرم را داخل کارت سفید دارد، پس پرده لازم نیست
-    return desktop ? 0.0 : 0.18;
+    return desktop ? 0.0 : 0.65;
   }
 
   @override

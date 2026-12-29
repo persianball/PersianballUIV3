@@ -560,15 +560,17 @@ class _RegisterPageState extends State<RegisterPage> {
                         MaterialPageRoute(
                           builder: (context) => OTPVerificationPage(
                             destination: _selectedTab == 0
-                                ? _emailController.text
-                                : _mobileController.text,
+                                ? _emailController.text.trim()
+                                : _mobileController.text.trim(),
                             isEmail: _selectedTab == 0,
                             email: _selectedTab == 0
-                                ? _emailController.text
+                                ? _emailController.text.trim()
                                 : null,
                             mobileNumber: _selectedTab == 1
-                                ? _mobileController.text
+                                ? _mobileController.text.trim()
                                 : null,
+                            username: _usernameController.text.trim(),
+                            password: _passwordController.text,
                           ),
                         ),
                       );
