@@ -140,7 +140,7 @@ class _CoursesPageState extends State<CoursesPage> with TickerProviderStateMixin
   Future<bool> _refresh({bool mine = false}) async {
     CourseService.clearCache();
     final slider = SliderService.forPage(SliderPage.academy,
-        width: MediaQuery.sizeOf(context).width, forceRefresh: true);
+        size: MediaQuery.sizeOf(context), forceRefresh: true);
     final results = await Future.wait([_fetch(), _fetchUserCourses()]);
     await Future.wait([_fetchSuperCourses(), slider]);
     return results[mine ? 1 : 0];

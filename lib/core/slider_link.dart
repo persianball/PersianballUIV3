@@ -1,10 +1,11 @@
 // lib/core/slider_link.dart
 //
 // مقصدِ ضربه روی اسلایدها:
-//   • اسلایدِ دوره/محصول → صفحه‌ی همان آیتم با `unique_id`
+//   • اسلایدِ دوره/کلاس/محصول → صفحه‌ی همان آیتم با `unique_id`
+//   • اسلایدِ url (و بقیه) → `click_url`
 //   • اگر لینک به سایت/هاست‌های خودِ اپ اشاره کند → ناوبری داخلی
 //     (مثلاً https://persianball.ir/course/21 → روت /course/21)
-//   • در غیر این صورت → باز شدن در مرورگر دستگاه
+//   • در غیر این صورت → باز شدن در مرورگرِ داخلِ اپ (در وب: تبِ تازه)
 import 'package:flutter/material.dart';
 import 'package:persian_ball/core/main_tabs.dart';
 import 'package:persian_ball/models/slider_item.dart';
@@ -21,6 +22,9 @@ class SliderLink {
     'pball.ah8ad3.ir',
     '2.144.27.195',
   };
+
+  /// نسخه‌ی وبِ خودِ اپ؛ صفحه‌اش بعد از `#` می‌آید.
+  static const String _webAppHost = 'persianball.github.io';
 
   static bool hasTarget(SliderItem item) =>
       routeOf(item) != null || (item.clickUrl?.trim().isNotEmpty ?? false);
@@ -63,17 +67,27 @@ class SliderLink {
 
     final uri = Uri.tryParse((item.clickUrl ?? '').trim());
     if (uri == null || uri.toString().isEmpty) return;
-    if (await canLaunchUrl(uri)) {
-      await launchUrl(uri, mode: LaunchMode.externalApplication);
+    // بدونِ canLaunchUrl: روی اندروید بدونِ <queries> همیشه false می‌دهد، و
+    // مکثِ پیش از باز کردن را مرورگرِ iOS پنجره‌ی مزاحم می‌شمارد.
+    try {
+      // کاربر در اپ می‌ماند؛ tel: و mailto: را باید خودِ دستگاه باز کند
+      await launchUrl(uri,
+          mode: uri.isScheme('http') || uri.isScheme('https')
+              ? LaunchMode.inAppBrowserView
+              : LaunchMode.externalApplication);
+    } catch (_) {
+      // لینکِ خراب نباید اپ را به خطا بیندازد
     }
   }
 
   /// اگر لینک به یک آیتمِ قابل‌ناوبری داخل اپ اشاره کند، روت داخلی را
   /// برمی‌گرداند؛ وگرنه null (یعنی باید در مرورگر باز شود).
   static String? _inAppRoute(Uri uri) {
-    if (!_inAppHosts.contains(uri.host.toLowerCase())) return null;
+    final host = uri.host.toLowerCase();
+    final webApp = host == _webAppHost && uri.fragment.startsWith('/');
+    if (!webApp && !_inAppHosts.contains(host)) return null;
 
-    var path = uri.path;
+    var path = webApp ? uri.fragment : uri.path;
     if (path.length > 1 && path.endsWith('/')) {
       path = path.substring(0, path.length - 1);
     }

@@ -45,10 +45,20 @@ class SliderCategory {
   @visibleForTesting
   static bool web = kIsWeb;
 
-  /// `site_…` فقط برای وب در تبلت و دسکتاپ است. اپِ اندروید در هر اندازه‌ای
-  /// (حتی تبلت) `app_…` می‌گیرد؛ وب روی گوشی هم همین‌طور.
-  static int of(SliderPage page, {required double width}) {
-    final site = web && width >= AppBreakpoints.tablet;
+  /// کوتاه‌ترین ضلعی که در مرورگرِ اندروید/iOS یعنی تبلت. گوشی‌ها زیرِ ۵۰۰اند
+  /// و تبلتِ کوچکِ خوابیده، بعدِ کم‌شدنِ نوارهای مرورگر، بالای آن.
+  static const double _tabletSide = 500;
+
+  /// `site_…` فقط برای وب در تبلت و دسکتاپ است. اپِ اندروید و iOS در هر
+  /// اندازه‌ای `app_…` می‌گیرند؛ وب روی گوشی هم همین‌طور، حتی وقتی گوشی
+  /// خوابیده و پهن‌تر از تبلت است.
+  static int of(SliderPage page, {required Size size}) {
+    final handheld = defaultTargetPlatform == TargetPlatform.android ||
+        defaultTargetPlatform == TargetPlatform.iOS;
+    final site = web &&
+        (handheld
+            ? size.shortestSide >= _tabletSide
+            : size.width >= AppBreakpoints.tablet);
     return switch (page) {
       SliderPage.home => site ? siteMainHomePage : appHomePage,
       SliderPage.academy => site ? siteAcademyPage : appAcademyPage,
@@ -118,9 +128,8 @@ class SliderItem {
     this.textColor,
   });
 
-  /// اسلاید ویدیویی: نوعش video است و لینک ویدیو هم دارد.
-  bool get isVideo =>
-      kind == SliderKind.video && (videoUrl?.isNotEmpty ?? false);
+  /// هر اسلایدی که ویدیو دارد، از هر نوعی؛ عکسش تصویرِ پیش‌نمایشِ ویدیوست.
+  bool get isVideo => videoUrl?.isNotEmpty ?? false;
 
   bool get hasCaption =>
       (headerText != null && headerText!.trim().isNotEmpty) ||

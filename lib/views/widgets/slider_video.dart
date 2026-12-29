@@ -8,16 +8,21 @@ import 'package:flutter/material.dart';
 import 'package:video_player/video_player.dart';
 
 import 'package:persian_ball/constant/app_color.dart';
+import 'package:persian_ball/views/widgets/full_picture.dart';
 
 class SliderVideo extends StatefulWidget {
   const SliderVideo({
     super.key,
     required this.videoUrl,
+    this.posterUrl = '',
     this.looping = false,
     this.onCompleted,
   });
 
   final String videoUrl;
+
+  /// عکسِ اسلاید؛ تا شروعِ پخش (یا اگر ویدیو لود نشد) دیده می‌شود.
+  final String posterUrl;
 
   /// برای اسلایدری که بعدِ پایانِ ویدیو جلو می‌رود باید false باشد.
   final bool looping;
@@ -33,6 +38,7 @@ class _SliderVideoState extends State<SliderVideo> {
   VideoPlayerController? _video;
   bool _failed = false;
   bool _completed = false;
+  bool _started = false;
 
   /// پخشِ خودکار در مرورگر فقط بی‌صدا مجاز است؛ صدا را کاربر باز می‌کند.
   bool _muted = true;
@@ -50,6 +56,7 @@ class _SliderVideoState extends State<SliderVideo> {
       _disposeVideo();
       _completed = false;
       _failed = false;
+      _started = false;
       _init();
     }
   }
@@ -76,7 +83,11 @@ class _SliderVideoState extends State<SliderVideo> {
   /// video_player رویدادِ «تمام شد» ندارد؛ از روی موقعیت تشخیص داده می‌شود.
   void _onTick() {
     final v = _video?.value;
-    if (v == null || !v.isInitialized || _completed || widget.looping) return;
+    if (v == null || !v.isInitialized) return;
+    if (!_started && v.position > Duration.zero) {
+      setState(() => _started = true);
+    }
+    if (_completed || widget.looping) return;
     if (v.duration > Duration.zero && v.position >= v.duration) {
       _completed = true;
       widget.onCompleted?.call();
@@ -105,19 +116,22 @@ class _SliderVideoState extends State<SliderVideo> {
   @override
   Widget build(BuildContext context) {
     final vc = _video;
-    if (_failed) return const ColoredBox(color: Colors.black);
+    const black = ColoredBox(color: Colors.black);
+    final Widget? poster = widget.posterUrl.isEmpty
+        ? null
+        : FullPicture(url: widget.posterUrl, fallback: black);
+    if (_failed) return poster ?? black;
+    const spinner = Center(
+      child: SizedBox(
+        width: 26,
+        height: 26,
+        child: CircularProgressIndicator(
+            strokeWidth: 2, color: AppColor.pitchGreen),
+      ),
+    );
     if (vc == null) {
-      return const ColoredBox(
-        color: Colors.black,
-        child: Center(
-          child: SizedBox(
-            width: 26,
-            height: 26,
-            child: CircularProgressIndicator(
-                strokeWidth: 2, color: AppColor.pitchGreen),
-          ),
-        ),
-      );
+      return Stack(
+          fit: StackFit.expand, children: [poster ?? black, spinner]);
     }
 
     final Size size = vc.value.size;
@@ -133,10 +147,14 @@ class _SliderVideoState extends State<SliderVideo> {
             child: SizedBox(
               width: size.width > 0 ? size.width : 16,
               height: size.height > 0 ? size.height : 9,
-              child: VideoPlayer(vc),
+              // در وب، عنصرِ ویدیو ضربه را برای خودش برمی‌دارد و اسلاید
+              // هیچ‌وقت باز نمی‌شود
+              child: IgnorePointer(child: VideoPlayer(vc)),
             ),
           ),
         ),
+        // تا اولین فریمِ پخش، به‌جای کادرِ سیاه همان عکس می‌ماند
+        if (!_started && poster != null) poster,
         // «بالا-راست» یعنی راستِ فیزیکی، نه شروعِ متن؛ پس Positioned.right
         Positioned(
           top: 12,

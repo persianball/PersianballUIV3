@@ -97,7 +97,7 @@ class _AppSliderState extends State<AppSlider> {
     // با تغییرِ اندازه‌ی پنجره در وب، دسته از app_… به site_… (و برعکس)
     // عوض می‌شود و باید دوباره واکشی شود.
     final int category = SliderCategory.of(widget.page,
-        width: MediaQuery.sizeOf(context).width);
+        size: MediaQuery.sizeOf(context));
     if (category == _category) return;
     _category = category;
 
@@ -359,6 +359,7 @@ class _SlideMedia extends StatelessWidget {
       // بدونِ نوارِ پخش؛ فقط دکمه‌ی صدا (SliderVideo).
       return SliderVideo(
         videoUrl: item.videoUrl!,
+        posterUrl: item.imageUrl,
         // تکرار نمی‌شود تا بعدِ پایانِ ویدیو نوبت به اسلاید بعدی برسد.
         looping: onVideoEnded == null,
         onCompleted: onVideoEnded,
@@ -376,27 +377,25 @@ class _HeroSlide extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // روی اسلاید ویدیویی نباید لایه‌ی شفاف و ضربه بنشیند، وگرنه کنترل‌های
-    // پخش کار نمی‌کنند.
-    final bool tappable =
-        !item.isVideo && SliderLink.hasTarget(item);
-
     final Widget slide = Stack(
       fit: StackFit.expand,
       children: [
         _SlideMedia(item: item, onVideoEnded: onVideoEnded),
         // پرده‌ی تیره فقط برای خوانا شدنِ متن است؛ بدونِ متن عکس را می‌پوشاند
-        if (item.hasCaption && !item.isVideo)
-        const DecoratedBox(
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.bottomCenter,
-              end: Alignment.topCenter,
-              colors: [Color(0xE6101A12), Color(0x22101A12)],
+        // IgnorePointer: پرده جلوی دکمه‌ی صدای ویدیو را نگیرد
+        if (item.hasCaption)
+          const IgnorePointer(
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.bottomCenter,
+                  end: Alignment.topCenter,
+                  colors: [Color(0xE6101A12), Color(0x22101A12)],
+                ),
+              ),
             ),
           ),
-        ),
-        if (item.hasCaption && !item.isVideo)
+        if (item.hasCaption)
           Center(
             child: ConstrainedBox(
               constraints: const BoxConstraints(
@@ -410,6 +409,8 @@ class _HeroSlide extends StatelessWidget {
                     if (item.headerText != null)
                       Text(
                         item.headerText!,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
                         style: AppTextStyles.headlineLg.copyWith(
                           color: item.headerColor ?? Colors.white,
                           fontSize: 44,
@@ -421,6 +422,8 @@ class _HeroSlide extends StatelessWidget {
                       const SizedBox(height: 12),
                       Text(
                         item.text!,
+                        maxLines: 3,
+                        overflow: TextOverflow.ellipsis,
                         style: AppTextStyles.bodyLg.copyWith(
                           color: item.textColor ?? Colors.white70,
                           fontSize: 18,
@@ -432,6 +435,7 @@ class _HeroSlide extends StatelessWidget {
                       _CtaPill(
                         label: item.buttonText!,
                         color: item.buttonColor,
+                        onTap: _open(context, item),
                       ),
                     ],
                   ],
@@ -442,11 +446,13 @@ class _HeroSlide extends StatelessWidget {
       ],
     );
 
-    if (!tappable) return slide;
+    final onTap = _slideTap(context, item);
+    if (onTap == null) return slide;
     return MouseRegion(
       cursor: SystemMouseCursors.click,
       child: GestureDetector(
-        onTap: () => SliderLink.open(context, item),
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
         child: slide,
       ),
     );
@@ -523,10 +529,7 @@ class _PhoneCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return PressableScale(
-      // اسلاید ویدیویی ضربه‌ی ناوبری نمی‌گیرد تا کنترل‌های پخش آزاد بمانند.
-      onTap: !item.isVideo && SliderLink.hasTarget(item)
-          ? () => SliderLink.open(context, item)
-          : null,
+      onTap: _slideTap(context, item),
       child: Container(
         margin: const EdgeInsets.symmetric(horizontal: _kCardGap),
         decoration: ShapeDecoration(
@@ -539,17 +542,19 @@ class _PhoneCard extends StatelessWidget {
             fit: StackFit.expand,
             children: [
               _SlideMedia(item: item, onVideoEnded: onVideoEnded),
-              if (item.hasCaption && !item.isVideo)
-                const DecoratedBox(
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.bottomCenter,
-                      end: Alignment.center,
-                      colors: [Color(0xD9101A12), Color(0x00101A12)],
+              if (item.hasCaption)
+                const IgnorePointer(
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.bottomCenter,
+                        end: Alignment.center,
+                        colors: [Color(0xD9101A12), Color(0x00101A12)],
+                      ),
                     ),
                   ),
                 ),
-              if (item.hasCaption && !item.isVideo)
+              if (item.hasCaption)
                 Align(
                   alignment: AlignmentDirectional.bottomStart,
                   child: Padding(
@@ -588,6 +593,7 @@ class _PhoneCard extends StatelessWidget {
                               label: item.buttonText!,
                               color: item.buttonColor,
                               dense: true,
+                              onTap: _open(context, item),
                             ),
                           ),
                       ],
@@ -604,8 +610,19 @@ class _PhoneCard extends StatelessWidget {
 
 // ===================== اجزای مشترک =====================
 
+VoidCallback? _open(BuildContext context, SliderItem item) =>
+    SliderLink.hasTarget(item) ? () => SliderLink.open(context, item) : null;
+
+/// اسلایدِ دکمه‌دار فقط از دکمه‌اش باز می‌شود؛ بدونِ دکمه، از همه‌جایش.
+VoidCallback? _slideTap(BuildContext context, SliderItem item) =>
+    item.buttonText == null ? _open(context, item) : null;
+
+
 class _CtaPill extends StatelessWidget {
-  const _CtaPill({required this.label, this.color, this.dense = false});
+  const _CtaPill(
+      {required this.label, this.color, this.dense = false, this.onTap});
+
+  final VoidCallback? onTap;
 
   final String label;
   final Color? color;
@@ -613,6 +630,18 @@ class _CtaPill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (onTap == null) return _pill();
+    return MouseRegion(
+      cursor: SystemMouseCursors.click,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: _pill(),
+      ),
+    );
+  }
+
+  Widget _pill() {
     final bg = color ?? AppColor.pitchGreen;
     return Container(
       padding: EdgeInsets.symmetric(

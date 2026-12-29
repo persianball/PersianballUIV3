@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:ui' show Size;
 
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
@@ -82,10 +83,10 @@ class SliderService {
   /// اسلایدهای یک صفحه؛ `site_…` یا `app_…` را [SliderCategory.of] می‌گوید.
   static Future<List<SliderItem>> forPage(
     SliderPage page, {
-    required double width,
+    required Size size,
     bool forceRefresh = false,
   }) =>
-      fetchCategory(SliderCategory.of(page, width: width),
+      fetchCategory(SliderCategory.of(page, size: size),
           forceRefresh: forceRefresh);
 
   /// خواندن کشِ روی دیسک به حافظه. در شروع اپ صدا زده می‌شود تا اولین

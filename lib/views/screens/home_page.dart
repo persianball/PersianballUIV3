@@ -99,7 +99,7 @@ class _HomePageState extends State<HomePage> {
     CourseService.clearCache();
     UserMessageService.refreshUnread();
     final slider = SliderService.forPage(SliderPage.home,
-        width: MediaQuery.sizeOf(context).width, forceRefresh: true);
+        size: MediaQuery.sizeOf(context), forceRefresh: true);
     final ok = await reloadHomePage();
     await slider;
     return ok;

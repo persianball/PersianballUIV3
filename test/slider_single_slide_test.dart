@@ -36,7 +36,7 @@ Future<void> _pump(WidgetTester t, Size size, int count,
           200));
   await t.runAsync(() => http.runWithClient(
       () => SliderService.forPage(SliderPage.home,
-          width: size.width, forceRefresh: true),
+          size: size, forceRefresh: true),
       () => client));
   await t.pumpWidget(MaterialApp(
     home: Scaffold(

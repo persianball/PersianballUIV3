@@ -1,4 +1,6 @@
 // هر نسخه کدام دسته‌ی اسلایدر را می‌گیرد و ضربه روی اسلاید کجا می‌رود.
+import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:persian_ball/core/slider_link.dart';
 import 'package:persian_ball/models/slider_item.dart';
@@ -13,30 +15,73 @@ String? _route(String type, {Object? id, String? url}) =>
 
 void main() {
   group('دسته', () {
-    tearDown(() => SliderCategory.web = false);
+    tearDown(() {
+      SliderCategory.web = false;
+      debugDefaultTargetPlatformOverride = null;
+    });
 
-    test('وب: تبلت و دسکتاپ site_، گوشی app_', () {
+    void expectSlides(Size size, {required bool site}) {
+      expect(SliderCategory.of(SliderPage.home, size: size), site ? 5 : 1,
+          reason: '$size');
+      expect(SliderCategory.of(SliderPage.academy, size: size), site ? 4 : 2,
+          reason: '$size');
+    }
+
+    test('وبِ دسکتاپ: پنجره‌ی پهن site_، پنجره‌ی باریک app_', () {
       SliderCategory.web = true;
-      for (final w in [768.0, 1000.0, 1280.0]) {
-        expect(SliderCategory.of(SliderPage.home, width: w), 5);
-        expect(SliderCategory.of(SliderPage.academy, width: w), 4);
-      }
-      expect(SliderCategory.of(SliderPage.home, width: 390), 1);
-      expect(SliderCategory.of(SliderPage.academy, width: 390), 2);
+      debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
+      expectSlides(const Size(768, 1024), site: true);
+      expectSlides(const Size(1280, 450), site: true);
+      expectSlides(const Size(500, 900), site: false);
       expect(SliderCategory.used, containsAll([1, 2, 4, 5]));
+    });
+
+    test('وب روی گوشیِ اندروید و iOS: app_، ایستاده یا خوابیده', () {
+      SliderCategory.web = true;
+      for (final p in [TargetPlatform.android, TargetPlatform.iOS]) {
+        debugDefaultTargetPlatformOverride = p;
+        expectSlides(const Size(390, 844), site: false);
+        expectSlides(const Size(844, 390), site: false);
+        expectSlides(const Size(932, 430), site: false);
+      }
+    });
+
+    test('وب روی تبلتِ اندروید و iPad: site_', () {
+      SliderCategory.web = true;
+      for (final p in [TargetPlatform.android, TargetPlatform.iOS]) {
+        debugDefaultTargetPlatformOverride = p;
+        expectSlides(const Size(600, 960), site: true);
+        expectSlides(const Size(960, 540), site: true);
+        expectSlides(const Size(1024, 1366), site: true);
+      }
     });
 
     test('اپ: همیشه app_، حتی روی تبلت', () {
       SliderCategory.web = false;
-      for (final w in [390.0, 800.0, 1280.0]) {
-        expect(SliderCategory.of(SliderPage.home, width: w), 1);
-        expect(SliderCategory.of(SliderPage.academy, width: w), 2);
+      for (final p in [TargetPlatform.android, TargetPlatform.iOS]) {
+        debugDefaultTargetPlatformOverride = p;
+        expectSlides(const Size(390, 844), site: false);
+        expectSlides(const Size(1280, 800), site: false);
       }
       expect(SliderCategory.used, [1, 2]);
     });
   });
 
   group('مقصد', () {
+    test('اسلایدِ url به لینکش می‌رود، نه unique_id', () {
+      expect(_route('url', id: 9, url: 'https://persianball.ir/course/4'),
+          '/course/4');
+      // بیرونِ اپ: صفحه‌ی داخلی ندارد و در مرورگرِ درون‌برنامه باز می‌شود
+      expect(_route('url', id: 9, url: 'https://example.com/a'), isNull);
+    });
+
+    test('لینکِ نسخه‌ی وبِ خودِ اپ داخلِ اپ باز می‌شود', () {
+      const base = 'https://persianball.github.io/PersianballUIV3/#';
+      expect(_route('url', url: '$base/course/4'), '/course/4');
+      expect(_route('url', url: '$base/product/9'), '/product/9');
+      expect(_route('url', url: 'https://persianball.github.io/other'), isNull);
+    });
+
     test('unique_id، عدد یا رشته، بر لینک مقدم است', () {
       expect(_route('course', id: 21), '/course/21');
       expect(_route('class', id: 21), '/course/21');
