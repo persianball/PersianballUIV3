@@ -107,7 +107,14 @@ class _FadeSlideInState extends State<FadeSlideIn>
   @override
   void initState() {
     super.initState();
-    if (widget.delay == Duration.zero) {
+    // لیست‌های تنبل کارتِ بیرون‌رفته را دور می‌ریزند و با برگشتنش از نو
+    // می‌سازند. اگر دوباره محو وارد شود، وسطِ اسکرول جای خالی و پرش دیده
+    // می‌شود؛ پس ورود فقط وقتی است که صفحه هنوز اسکرول نخورده.
+    final position =
+        context.findAncestorStateOfType<ScrollableState>()?.position;
+    if (position != null && position.hasPixels && position.pixels > 0) {
+      _controller.value = 1;
+    } else if (widget.delay == Duration.zero) {
       _controller.forward();
     } else {
       Future.delayed(widget.delay, () {

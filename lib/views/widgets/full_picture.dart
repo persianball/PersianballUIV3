@@ -1,12 +1,81 @@
-import 'dart:ui' show ImageFilter;
+import 'dart:async';
+import 'dart:ui' as ui;
 
 import 'package:cached_network_image/cached_network_image.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:persian_ball/views/widgets/app_network_image.dart';
 
 /// نسخه‌ی کوچکِ عکس؛ برای پس‌زمینه‌ی محو و اندازه‌گیریِ نسبت کافی است.
 ImageProvider pictureThumb(String url) =>
     ResizeImage(CachedNetworkImageProvider(url), width: 240);
+
+/// نسخه‌ی محوِ عکس که فقط یک‌بار ساخته می‌شود و در کشِ تصویر می‌ماند.
+///
+/// محوِ زنده (ImageFiltered) روی اندروید و iOS در هر فریمِ اسکرول برای هر
+/// کارت از نو حساب می‌شد و اسکرول را تکه‌تکه می‌کرد. این یکی موقعِ اسکرول
+/// فقط یک تصویرِ آماده است.
+@immutable
+class BlurredPicture extends ImageProvider<BlurredPicture> {
+  const BlurredPicture(this.url);
+
+  final String url;
+
+  @override
+  Future<BlurredPicture> obtainKey(ImageConfiguration configuration) =>
+      SynchronousFuture<BlurredPicture>(this);
+
+  @override
+  ImageStreamCompleter loadImage(
+          BlurredPicture key, ImageDecoderCallback decode) =>
+      OneFrameImageStreamCompleter(_blur(key));
+
+  static Future<ImageInfo> _blur(BlurredPicture key) {
+    final done = Completer<ImageInfo>();
+    // کوچک دیکود می‌شود؛ بزرگ‌شدنِ دوباره‌اش خودش بخشی از محو است
+    final stream =
+        ResizeImage(CachedNetworkImageProvider(key.url), width: 64)
+            .resolve(ImageConfiguration.empty);
+    late final ImageStreamListener listener;
+    listener = ImageStreamListener((info, _) async {
+      stream.removeListener(listener);
+      final recorder = ui.PictureRecorder();
+      Canvas(recorder).drawImage(
+        info.image,
+        Offset.zero,
+        // clamp: لبه‌ها شفاف و سفیدگون نشوند
+        Paint()
+          ..imageFilter = ui.ImageFilter.blur(
+              sigmaX: 4, sigmaY: 4, tileMode: TileMode.clamp),
+      );
+      final picture = recorder.endRecording();
+      try {
+        done.complete(ImageInfo(
+            image:
+                await picture.toImage(info.image.width, info.image.height)));
+      } catch (e, s) {
+        done.completeError(e, s);
+      } finally {
+        picture.dispose();
+        info.dispose();
+      }
+    }, onError: (e, s) {
+      stream.removeListener(listener);
+      // وگرنه کلید در کش می‌ماند و دیگر هیچ‌وقت دوباره گرفته نمی‌شود
+      scheduleMicrotask(() => PaintingBinding.instance.imageCache.evict(key));
+      done.completeError(e, s);
+    });
+    stream.addListener(listener);
+    return done.future;
+  }
+
+  @override
+  bool operator ==(Object other) =>
+      other is BlurredPicture && other.url == url;
+
+  @override
+  int get hashCode => url.hashCode;
+}
 
 /// عکسی که با هر نسبتی کامل دیده می‌شود.
 ///
@@ -37,22 +106,11 @@ class FullPicture extends StatelessWidget {
       fit: StackFit.expand,
       children: [
         if (url.isNotEmpty)
-          ClipRect(
-            child: RepaintBoundary(
-              // لبه‌ی محو شفاف می‌شود و به سفیدی می‌زند؛ با بزرگ‌نمایی آن لبه
-              // بیرونِ کادر می‌افتد.
-              child: Transform.scale(
-                scale: 1.6,
-                child: ImageFiltered(
-                  imageFilter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
-                  child: Image(
-                    image: pictureThumb(url),
-                    fit: BoxFit.cover,
-                    errorBuilder: (_, __, ___) => const SizedBox.shrink(),
-                  ),
-                ),
-              ),
-            ),
+          Image(
+            image: BlurredPicture(url),
+            fit: BoxFit.cover,
+            filterQuality: FilterQuality.medium,
+            errorBuilder: (_, __, ___) => const SizedBox.shrink(),
           ),
         AppNetworkImage(
           url: url,

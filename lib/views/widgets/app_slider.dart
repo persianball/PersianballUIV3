@@ -65,7 +65,13 @@ class AppSlider extends StatefulWidget {
   State<AppSlider> createState() => _AppSliderState();
 }
 
-class _AppSliderState extends State<AppSlider> {
+class _AppSliderState extends State<AppSlider>
+    with AutomaticKeepAliveClientMixin {
+  /// در لیستِ دوره‌ها اسلایدر ردیفِ اول است؛ بدونِ این با هر اسکرول دور
+  /// ریخته و با برگشتن (همراهِ ویدیویش) از نو ساخته می‌شد.
+  @override
+  bool get wantKeepAlive => true;
+
   int? _category;
   List<SliderItem>? _items;
   bool _waiting = false;
@@ -150,8 +156,11 @@ class _AppSliderState extends State<AppSlider> {
   }
 
   @override
-  Widget build(BuildContext context) =>
-      LayoutBuilder(builder: (context, c) => _build(context, c.maxWidth));
+  Widget build(BuildContext context) {
+    super.build(context);
+    return LayoutBuilder(
+        builder: (context, c) => _build(context, c.maxWidth));
+  }
 
   Widget _build(BuildContext context, double boxWidth) {
     final double width = MediaQuery.of(context).size.width;

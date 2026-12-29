@@ -40,6 +40,11 @@ class _SliderVideoState extends State<SliderVideo> {
   bool _completed = false;
   bool _started = false;
 
+  /// خبرِ اسکرول‌های بالاسر؛ ویدیوی بیرون از دید نباید پخش شود.
+  Listenable? _scrolls;
+  bool _tabActive = true;
+  bool _checkQueued = false;
+
   /// پخشِ خودکار در مرورگر فقط بی‌صدا مجاز است؛ صدا را کاربر باز می‌کند.
   bool _muted = true;
 
@@ -47,6 +52,59 @@ class _SliderVideoState extends State<SliderVideo> {
   void initState() {
     super.initState();
     _init();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // تبِ پنهان و صفحه‌ی زیرِ صفحه‌ی دیگر TickerMode شان خاموش است
+    _tabActive = TickerMode.of(context);
+    _scrolls?.removeListener(_queueCheck);
+    final positions = <Listenable>[];
+    var scrollable = Scrollable.maybeOf(context);
+    while (scrollable != null) {
+      positions.add(scrollable.position);
+      scrollable = Scrollable.maybeOf(scrollable.context);
+    }
+    _scrolls = Listenable.merge(positions)..addListener(_queueCheck);
+    _queueCheck();
+  }
+
+  /// خبرِ اسکرول پیش از چیدمانِ تازه می‌رسد؛ سنجیدن بعد از همان فریم است.
+  void _queueCheck() {
+    if (_checkQueued) return;
+    _checkQueued = true;
+    WidgetsBinding.instance
+      ..addPostFrameCallback((_) {
+        _checkQueued = false;
+        _syncPlayback();
+      })
+      ..ensureVisualUpdate();
+  }
+
+  /// دستِ‌کم یک‌چهارمِ ارتفاعِ ویدیو روی صفحه است.
+  bool get _onScreen {
+    final box = context.findRenderObject();
+    if (box is! RenderBox || !box.attached || !box.hasSize) return false;
+    final rect = MatrixUtils.transformRect(
+        box.getTransformTo(null), Offset.zero & box.size);
+    final screen = Offset.zero & MediaQuery.sizeOf(context);
+    final seen = rect.intersect(screen);
+    return seen.width > 0 && seen.height > rect.height / 4;
+  }
+
+  /// دیکودِ ویدیوی دیده‌نشده (اسکرول‌شده یا در تبِ دیگر) اسکرولِ گوشی را
+  /// تکه‌تکه می‌کرد.
+  void _syncPlayback() {
+    final vc = _video;
+    if (!mounted || vc == null) return;
+    final wanted = _tabActive && _onScreen;
+    if (wanted == vc.value.isPlaying) return;
+    if (!wanted) {
+      vc.pause();
+    } else if (!_completed) {
+      vc.play();
+    }
   }
 
   @override
@@ -73,7 +131,7 @@ class _SliderVideoState extends State<SliderVideo> {
       await vc.setLooping(widget.looping);
       vc.addListener(_onTick);
       setState(() => _video = vc);
-      await vc.play();
+      _queueCheck();
     } catch (_) {
       vc.dispose();
       if (mounted) setState(() => _failed = true);
@@ -109,6 +167,7 @@ class _SliderVideoState extends State<SliderVideo> {
 
   @override
   void dispose() {
+    _scrolls?.removeListener(_queueCheck);
     _disposeVideo();
     super.dispose();
   }
