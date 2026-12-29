@@ -302,7 +302,7 @@ class _OrderCard extends StatelessWidget {
                           fontSize: 12,
                           color: AppColor.onSurfaceVariant)),
                   const Spacer(),
-                  Text('#${order.id}',
+                  Text(ltrIsolate('#${order.id}'),
                       style: const TextStyle(
                           fontFamily: 'Estedad',
                           fontSize: 12,

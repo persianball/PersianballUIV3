@@ -81,7 +81,7 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
         foregroundColor: AppColor.onSurface,
         elevation: 0,
         title: Text(
-          'سفارش #${widget.orderId}',
+          'سفارش ${ltrIsolate('#${widget.orderId}')}',
           style: const TextStyle(
               fontFamily: 'Estedad',
               fontSize: 16,

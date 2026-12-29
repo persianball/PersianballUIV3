@@ -1,4 +1,9 @@
+/// متنی که باید در جمله‌ی راست‌به‌چپ هم چپ‌به‌راست بماند (مثلِ «#۱۲» و «−۵»).
+String ltrIsolate(String text) => '\u2066$text\u2069';
+
 String thousandSeparator(int number){
+  // منفی جدا حساب می‌شود، وگرنه «-,272,000» می‌شد
+  if (number < 0) return ltrIsolate('−${thousandSeparator(-number)}');
   String price = number.toString();
   String priceInText = "";
   int counter = 0;
