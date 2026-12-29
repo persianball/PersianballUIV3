@@ -1,5 +1,6 @@
 // views/screens/cart_page.dart
 import 'package:flutter/material.dart';
+import 'package:persian_ball/views/widgets/pull_to_refresh.dart';
 import 'package:persian_ball/views/widgets/app_buttons.dart';
 import 'package:persian_ball/constant/app_shapes.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -36,6 +37,15 @@ class _CartPageState extends State<CartPage> {
     context.read<CartBloc>().add(LoadCart(context));
   }
 
+  Future<bool> _refresh() async {
+    final bloc = context.read<CartBloc>();
+    final result = bloc.stream
+        .firstWhere((s) => s is CartLoaded || s is CartError);
+    bloc.add(LoadCart(context));
+    final s = await result;
+    return s is CartLoaded || s is CartRequiresLogin;
+  }
+
   @override
   Widget build(BuildContext context) {
     final bool isDesktop = AppBreakpoints.isDesktop(context);
@@ -50,11 +60,18 @@ class _CartPageState extends State<CartPage> {
             current is CartInitial),
         builder: (context, state) {
           if (state is CartLoaded) {
-            return isDesktop
-                ? _buildDesktopCartContent(state.cart)
-                : _buildCartContent(state.cart);
+            return PullToRefresh(
+              onRefresh: _refresh,
+              child: isDesktop
+                  ? _buildDesktopCartContent(state.cart)
+                  : _buildCartContent(state.cart),
+            );
           } else if (state is CartError) {
-            return _buildErrorOrLoginPrompt(context, state.message);
+            return PullToRefresh(
+              onRefresh: _refresh,
+              child: PullToRefresh.fill(
+                  _buildErrorOrLoginPrompt(context, state.message)),
+            );
           }
           return const Center(
               child: CircularProgressIndicator(color: AppColor.pitchGreen));
@@ -253,7 +270,7 @@ class _CartPageState extends State<CartPage> {
     if (cart.count == 0 ||
         cart.results.isEmpty ||
         cart.results[0].items.isEmpty) {
-      return _buildEmptyCart();
+      return PullToRefresh.fill(_buildEmptyCart());
     }
 
     final items = cart.results[0].items;
@@ -262,6 +279,7 @@ class _CartPageState extends State<CartPage> {
 
     return PageContainer(
       child: ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
         padding: EdgeInsets.all(16),
         children: [
           // Step 1 timeline
@@ -287,7 +305,7 @@ class _CartPageState extends State<CartPage> {
     if (cart.count == 0 ||
         cart.results.isEmpty ||
         cart.results[0].items.isEmpty) {
-      return _buildEmptyCart();
+      return PullToRefresh.fill(_buildEmptyCart());
     }
 
     final items = cart.results[0].items;
@@ -295,6 +313,7 @@ class _CartPageState extends State<CartPage> {
     final courses = items.where((item) => item.course != null).toList();
 
     return SingleChildScrollView(
+      physics: const AlwaysScrollableScrollPhysics(),
       padding: const EdgeInsets.symmetric(vertical: 24),
       child: CenteredContent(
         maxWidth: _desktopMaxWidth,

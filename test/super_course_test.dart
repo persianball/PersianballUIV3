@@ -185,7 +185,7 @@ void main() {
 
     expect(find.text('مسیر دریبلینگ'), findsOneWidget);
     expect(find.text('2 دوره'), findsOneWidget);
-    expect(find.text('دوره‌های این مسیر به ترتیب'), findsOneWidget);
+    expect(find.text('دوره‌های داخل این مجموعه'), findsOneWidget);
     final first = t.getTopLeft(find.text('دریبل پایه'));
     final second = t.getTopLeft(find.text('دریبل سرعتی'));
     expect(first.dy, lessThan(second.dy));

@@ -109,7 +109,7 @@ class CatalogService {
     int page = 0;
 
     while (uri != null && page < maxPages) {
-      final response = await http.get(uri);
+      final response = await http.get(uri).timeout(const Duration(seconds: 25));
       if (response.statusCode != 200) {
         throw Exception('خطا در بارگذاری محصولات (${response.statusCode})');
       }

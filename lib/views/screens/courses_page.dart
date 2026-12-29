@@ -7,6 +7,7 @@ import 'package:persian_ball/views/widgets/near_viewport.dart';
 import 'package:persian_ball/views/widgets/app_buttons.dart';
 import 'package:persian_ball/constant/app_shapes.dart';
 import 'package:flutter/material.dart';
+import 'package:persian_ball/views/widgets/pull_to_refresh.dart';
 import 'package:persian_ball/constant/app_color.dart';
 import 'package:persian_ball/constant/urls.dart';
 import 'package:persian_ball/models/course_models.dart';
@@ -20,7 +21,8 @@ import 'package:persian_ball/models/slider_item.dart';
 import 'package:persian_ball/constant/app_breakpoints.dart';
 import 'package:persian_ball/models/super_course.dart';
 import 'package:persian_ball/services/super_course_service.dart';
-import 'package:persian_ball/views/widgets/super_course_strip.dart';
+import 'package:persian_ball/views/screens/super_course_page.dart'
+    show superCourseMediaUrl;
 
 class CoursesPage extends StatefulWidget {
   const CoursesPage({super.key});
@@ -74,7 +76,10 @@ class _CoursesPageState extends State<CoursesPage> with TickerProviderStateMixin
   }
 
   void _onAuthChanged() {
-    if (mounted) _fetchUserCourses();
+    if (!mounted) return;
+    // دوره‌های حسابِ قبلی نباید برای کاربرِ تازه بماند
+    _userCourses = null;
+    _fetchUserCourses();
   }
 
   @override
@@ -85,33 +90,60 @@ class _CoursesPageState extends State<CoursesPage> with TickerProviderStateMixin
     super.dispose();
   }
 
-  Future<void> _fetch({bool loadMore = false}) async {
-    setState(() {
-      if (!loadMore) _loading = true;
-      _error = null;
-    });
-    try {
-      final res = await CourseService.fetchCourses(nextPageUrl: loadMore ? _nextUrl : null);
+  /// با هر بارگذاری از اول زیاد می‌شود تا «صفحه‌ی بعد»ِ فهرستِ قبلی به
+  /// فهرستِ تازه نچسبد.
+  int _listVersion = 0;
+
+  Future<bool> _fetch({bool loadMore = false}) async {
+    final int version = loadMore ? _listVersion : ++_listVersion;
+    final String? pageUrl = loadMore ? _nextUrl : null;
+    if (loadMore) {
+      _nextUrl = null;
+    } else {
+      // دوره‌های روی صفحه تا رسیدنِ فهرستِ تازه می‌مانند
       setState(() {
-        if (loadMore && _data != null) {
-          _data = CoursesResponse(
-            count: res.count,
-            next: res.next,
-            previous: res.previous,
-            results: [..._data!.results, ...res.results],
-          );
-        } else {
-          _data = res;
-        }
+        _loading = _data == null;
+        _error = null;
+      });
+    }
+    try {
+      final res = await CourseService.fetchCourses(nextPageUrl: pageUrl);
+      if (!mounted || version != _listVersion) return true;
+      setState(() {
+        _data = loadMore && _data != null
+            ? CoursesResponse(
+                count: res.count,
+                next: res.next,
+                previous: res.previous,
+                results: [..._data!.results, ...res.results],
+              )
+            : res;
         _nextUrl = res.next;
         _loading = false;
       });
+      return true;
     } catch (e) {
+      if (!mounted || version != _listVersion) return false;
       setState(() {
-        _error = e.toString();
+        // خطای صفحه‌ی بعد فهرست را پاک نمی‌کند؛ با اسکرولِ بعدی دوباره
+        // امتحان می‌شود
+        if (loadMore) _nextUrl = pageUrl;
+        if (_data == null) _error = e.toString();
         _loading = false;
       });
+      return false;
     }
+  }
+
+  /// کشیدنِ صفحه: هر دو تب، مسیرها و اسلایدر از سرور و بدونِ کش. نتیجه‌ی
+  /// همان تبی برمی‌گردد که کشیده شده.
+  Future<bool> _refresh({bool mine = false}) async {
+    CourseService.clearCache();
+    final slider = SliderService.forPage(SliderPage.academy,
+        width: MediaQuery.sizeOf(context).width, forceRefresh: true);
+    final results = await Future.wait([_fetch(), _fetchUserCourses()]);
+    await Future.wait([_fetchSuperCourses(), slider]);
+    return results[mine ? 1 : 0];
   }
 
   Future<void> _fetchClasses() async {
@@ -141,20 +173,12 @@ class _CoursesPageState extends State<CoursesPage> with TickerProviderStateMixin
     }
   }
 
-  /// تبِ «کلاس‌ها»: همان کارتِ دوره، بدونِ اسلایدر و مسیرها.
+  /// تبِ «کلاس‌ها»: همان کارتِ دوره، بدونِ اسلایدر و دوره‌های جامع.
   Widget _classesTab() {
     final bool desktop = AppBreakpoints.isDesktop(context);
     if (_classesLoading) return _CoursesSkeleton(isDesktop: desktop);
-    Widget card(int i, {bool inGrid = false}) {
-      final c = _classes[i];
-      return _CourseCard(
-        course: c,
-        imageUrl: _abs(c.image),
-        inGrid: inGrid,
-        onTap: () =>
-            Navigator.of(context).pushNamed('/course/${c.id}', arguments: c),
-      );
-    }
+    Widget card(int i, {bool inGrid = false}) =>
+        _courseCard(_classes[i], inGrid: inGrid);
 
     final Widget list;
     if (_classesError != null || _classes.isEmpty) {
@@ -189,8 +213,7 @@ class _CoursesPageState extends State<CoursesPage> with TickerProviderStateMixin
         itemBuilder: (_, i) => card(i),
       );
     }
-    return RefreshIndicator(
-        color: AppColor.goldEnd, onRefresh: _fetchClasses, child: list);
+    return PullToRefresh(onRefresh: _fetchClasses, child: list);
   }
 
   Future<void> _fetchSuperCourses() async {
@@ -198,7 +221,7 @@ class _CoursesPageState extends State<CoursesPage> with TickerProviderStateMixin
       final page = await SuperCourseService.fetchList();
       if (mounted) setState(() => _superCourses = page.results);
     } catch (_) {
-      // ردیفِ مسیرها اختیاری است؛ خطایش نباید لیستِ دوره‌ها را خراب کند.
+      // دوره‌های جامع اختیاری‌اند؛ خطایشان نباید لیستِ دوره‌ها را خراب کند.
     }
   }
 
@@ -266,42 +289,45 @@ class _CoursesPageState extends State<CoursesPage> with TickerProviderStateMixin
     );
   }
 
-  Future<void> _fetchUserCourses() async {
+  Future<bool> _fetchUserCourses() async {
     final token = await AuthService.getToken();
-    if (!mounted) return;
+    if (!mounted) return true;
     if (token == null || token.isEmpty) {
       setState(() {
         _needLogin = true;
+        _userCourses = null;
         _userLoading = false;
         _userError = null;
       });
-      return;
+      return true;
     }
     setState(() {
       _needLogin = false;
-      _userLoading = true;
+      _userLoading = _userCourses == null;
       _userError = null;
     });
     try {
       final res = await CourseService.fetchUserCourses(context);
+      if (!mounted) return true;
       setState(() {
         _userCourses = res;
         _userLoading = false;
       });
+      return true;
     } catch (e) {
+      if (!mounted) return false;
       setState(() {
-        _userError = e.toString();
+        if (_userCourses == null) _userError = e.toString();
         _userLoading = false;
       });
+      return false;
     }
   }
 
   void _onScroll() {
     if (_nextUrl == null) return;
     if (_controller.position.pixels >= _controller.position.maxScrollExtent - 200) {
-      final next = _nextUrl;
-      _nextUrl = null;
-      if (next != null) _fetch(loadMore: true);
+      _fetch(loadMore: true);
     }
   }
 
@@ -329,6 +355,46 @@ class _CoursesPageState extends State<CoursesPage> with TickerProviderStateMixin
 
   /// دسکتاپ: کارت‌های دوره در گرید ۲-۳ ستونه داخل پوسته‌ی مرکزی ۱۲۰۰ پیکسلی؛
   /// همان دیتا و همان اسکرول بی‌نهایت لیست موبایل.
+  int get _cardCount => _superCourses.length + _data!.results.length;
+
+  /// دوره‌های جامع و دوره‌ها در یک فهرست؛ جامع‌ها اول.
+  Widget _cardAt(int i, {bool inGrid = false}) {
+    if (i < _superCourses.length) {
+      final sc = _superCourses[i];
+      return _CourseCard(
+        heroTag: 'super_course_${sc.id}',
+        title: sc.title,
+        category: sc.courses.isEmpty
+            ? 'دوره جامع'
+            : 'دوره جامع، شامل ${sc.courses.length} دوره',
+        price: sc.finalPrice,
+        discountPercentage: sc.discountPercentage,
+        imageUrl: superCourseMediaUrl(sc.cover),
+        inGrid: inGrid,
+        onTap: () => Navigator.of(context).pushNamed(sc.route, arguments: sc),
+      );
+    }
+    return _courseCard(_data!.results[i - _superCourses.length],
+        inGrid: inGrid);
+  }
+
+  Widget _courseCard(Course c, {bool inGrid = false}) {
+    return _CourseCard(
+      heroTag: 'course_${c.id}',
+      title: c.nameFarsi,
+      category: c.category.nameFarsi,
+      difficulty: c.difficulty,
+      price: c.discountPercentage > 0
+          ? (c.coursePrice * (1 - c.discountPercentage / 100)).toInt()
+          : c.coursePrice,
+      discountPercentage: c.discountPercentage,
+      imageUrl: _abs(c.image),
+      inGrid: inGrid,
+      onTap: () =>
+          Navigator.of(context).pushNamed('/course/${c.id}', arguments: c),
+    );
+  }
+
   Widget _desktopCoursesGrid() {
     final double screenW = MediaQuery.of(context).size.width;
     final double gutter = AppBreakpoints.gutter(context);
@@ -338,6 +404,7 @@ class _CoursesPageState extends State<CoursesPage> with TickerProviderStateMixin
 
     return CustomScrollView(
       controller: _controller,
+      physics: const AlwaysScrollableScrollPhysics(),
       slivers: [
         SliverPadding(
           padding: EdgeInsets.fromLTRB(side, 20, side, 0),
@@ -348,32 +415,16 @@ class _CoursesPageState extends State<CoursesPage> with TickerProviderStateMixin
             ),
           ),
         ),
-        if (_superCourses.isNotEmpty)
-          SliverToBoxAdapter(
-            child: SuperCourseStrip(
-                items: _superCourses, horizontalPadding: side),
-          ),
         SliverPadding(
           padding: EdgeInsets.fromLTRB(side, 24, side, 110),
           sliver: SliverGrid(
             gridDelegate: _courseGrid(gridW),
             delegate: SliverChildBuilderDelegate(
-              (_, i) {
-                final c = _data!.results[i];
-                return FadeSlideIn(
-                  delay: Duration(milliseconds: 50 * (i % 6)),
-                  child: _HoverLift(
-                    child: _CourseCard(
-                      course: c,
-                      imageUrl: _abs(c.image),
-                      inGrid: true,
-                      onTap: () => Navigator.of(context)
-                          .pushNamed('/course/${c.id}', arguments: c),
-                    ),
-                  ),
-                );
-              },
-              childCount: _data!.results.length,
+              (_, i) => FadeSlideIn(
+                delay: Duration(milliseconds: 50 * (i % 6)),
+                child: _HoverLift(child: _cardAt(i, inGrid: true)),
+              ),
+              childCount: _cardCount,
             ),
           ),
         ),
@@ -428,55 +479,31 @@ class _CoursesPageState extends State<CoursesPage> with TickerProviderStateMixin
                 ? _CoursesSkeleton(
                     isDesktop: AppBreakpoints.isDesktop(context))
                 : _error != null
-                    ? Center(
-                        child: Text(_error!,
-                            style: const TextStyle(
-                                fontFamily: 'Estedad', color: AppColor.onSurfaceVariant)))
-                    : RefreshIndicator(
-                        color: AppColor.goldEnd,
-                        onRefresh: () async {
-                          _nextUrl = null;
-                          await Future.wait([
-                            _fetch(),
-                            _fetchSuperCourses(),
-                            SliderService.forPage(SliderPage.academy,
-                                width: MediaQuery.sizeOf(context).width,
-                                forceRefresh: true),
-                          ]);
-                        },
+                    ? PullToRefresh(
+                        onRefresh: _refresh,
+                        child: PullToRefresh.fill(
+                            LoadErrorView(message: _error!, onRetry: _refresh)))
+                    : PullToRefresh(
+                        onRefresh: _refresh,
                         child: AppBreakpoints.isDesktop(context)
                             ? _desktopCoursesGrid()
                             : ListView.builder(
                                 controller: _controller,
+                                physics: const AlwaysScrollableScrollPhysics(),
                                 padding: const EdgeInsets.only(bottom: 110),
-                                itemCount: _data!.results.length + 1,
+                                itemCount: _cardCount + 1,
                                 itemBuilder: (_, i) {
                                   if (i == 0) {
-                                    return Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.stretch,
-                                      children: [
-                                        const Padding(
-                                          padding:
-                                              EdgeInsets.fromLTRB(0, 8, 0, 4),
-                                          child: AppSlider(
-                                              page: SliderPage.academy),
-                                        ),
-                                        if (_superCourses.isNotEmpty)
-                                          SuperCourseStrip(
-                                              items: _superCourses),
-                                      ],
+                                    return const Padding(
+                                      padding: EdgeInsets.fromLTRB(0, 8, 0, 4),
+                                      child:
+                                          AppSlider(page: SliderPage.academy),
                                     );
                                   }
-                                  final c = _data!.results[i - 1];
                                   return FadeSlideIn(
                                     delay: Duration(
                                         milliseconds: 50 * ((i - 1) % 6)),
-                                    child: _CourseCard(
-                                      course: c,
-                                      imageUrl: _abs(c.image),
-                                      onTap: () => Navigator.of(context).pushNamed('/course/${c.id}', arguments: c),
-                                    ),
+                                    child: _cardAt(i - 1),
                                   );
                                 },
                               ),
@@ -484,20 +511,25 @@ class _CoursesPageState extends State<CoursesPage> with TickerProviderStateMixin
             // کلاس‌ها
             if (CoursesPage.showClasses) _classesTab(),
             // دوره‌های من
-            _needLogin
-                ? _loginRequiredView()
-                : _userLoading
+            _userLoading
                 ? const Center(child: CircularProgressIndicator(color: AppColor.goldEnd))
-                : _userError != null
-                    ? Center(
-                        child: Text(_userError!,
-                            style: const TextStyle(
-                                fontFamily: 'Estedad', color: AppColor.onSurfaceVariant)))
-                    : _UserCoursesList(
-                        courses: _userCourses?.results ?? [],
-                        abs: _abs,
-                        onTapCourse: (course,{scrollToVideo}) => Navigator.of(context).pushNamed('/my-course/${course.courseId}', arguments: course),
-                      ),
+                : PullToRefresh(
+                    onRefresh: () => _refresh(mine: true),
+                    child: _needLogin
+                        ? PullToRefresh.fill(_loginRequiredView())
+                        : _userError != null
+                            ? PullToRefresh.fill(LoadErrorView(
+                                message: _userError!,
+                                onRetry: _fetchUserCourses))
+                            : _UserCoursesList(
+                                courses: _userCourses?.results ?? [],
+                                abs: _abs,
+                                onTapCourse: (course, {scrollToVideo}) =>
+                                    Navigator.of(context).pushNamed(
+                                        '/my-course/${course.courseId}',
+                                        arguments: course),
+                              ),
+                  ),
           ],
         ),
       ),
@@ -519,7 +551,14 @@ SliverGridDelegate _courseGrid(double width) {
 }
 
 class _CourseCard extends StatelessWidget {
-  final Course course;
+  final String heroTag;
+  final String title;
+  final String category;
+  final String difficulty;
+
+  /// قیمتِ نهایی؛ صفر برای دوره‌ی جامع یعنی سرور هنوز قیمتی نداده
+  final int price;
+  final int discountPercentage;
   final String imageUrl;
   final VoidCallback onTap;
 
@@ -528,22 +567,23 @@ class _CourseCard extends StatelessWidget {
   final bool inGrid;
 
   const _CourseCard(
-      {required this.course,
+      {required this.heroTag,
+      required this.title,
+      required this.category,
+      this.difficulty = '',
+      required this.price,
+      required this.discountPercentage,
       required this.imageUrl,
       required this.onTap,
       this.inGrid = false});
 
   @override
   Widget build(BuildContext context) {
-    final price = course.discountPercentage > 0
-        ? (course.coursePrice * (1 - course.discountPercentage / 100)).toInt()
-        : course.coursePrice;
-
     final Widget info = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          course.nameFarsi,
+          title,
           maxLines: 2,
           overflow: TextOverflow.ellipsis,
           style: const TextStyle(
@@ -559,21 +599,21 @@ class _CourseCard extends StatelessWidget {
           runSpacing: 6,
           children: [
             PillTag(
-              label: course.category.nameFarsi,
+              label: category,
               icon: Icons.local_library_rounded,
               color: AppColor.categoryBadge,
               dense: true,
             ),
-            if (hasContent(course.difficulty))
+            if (hasContent(difficulty))
             PillTag(
-              label: course.difficulty,
-              icon: _difficultyIcon(course.difficulty),
-              color: _difficultyColor(course.difficulty),
+              label: difficulty,
+              icon: _difficultyIcon(difficulty),
+              color: _difficultyColor(difficulty),
               dense: true,
             ),
-            if (course.discountPercentage > 0)
+            if (discountPercentage > 0)
               PillTag(
-                label: '٪${course.discountPercentage} تخفیف',
+                label: '٪${discountPercentage} تخفیف',
                 icon: Icons.local_offer_rounded,
                 color: Colors.white,
                 gradient: const LinearGradient(
@@ -587,7 +627,9 @@ class _CourseCard extends StatelessWidget {
         Row(
           children: [
             Text(
-              '${thousandSeparator(price)} تومان',
+              price > 0 || !heroTag.startsWith('super')
+                  ? '${thousandSeparator(price)} تومان'
+                  : 'قیمت به‌زودی',
               style: const TextStyle(
                   fontFamily: 'Estedad',
                   fontSize: 15,
@@ -603,7 +645,7 @@ class _CourseCard extends StatelessWidget {
     );
 
     final Widget card = Hero(
-      tag: 'course_${course.id}',
+      tag: heroTag,
       child: Container(
         decoration: ShapeDecoration(
           color: AppColor.card,
@@ -878,7 +920,9 @@ class _UserCoursesListState extends State<_UserCoursesList> {
         ),
       );
     }
-    return SingleChildScrollView(child: Column(children: children));
+    return SingleChildScrollView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        child: Column(children: children));
   }
 }
 /// تصویر دوره با نمایش عکس پیش‌فرض در صورت نبود آدرس یا خطای لود

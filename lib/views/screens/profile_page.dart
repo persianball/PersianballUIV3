@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:persian_ball/views/widgets/pull_to_refresh.dart';
 import 'package:persian_ball/constant/app_breakpoints.dart';
 import 'package:persian_ball/constant/app_shapes.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -148,9 +149,7 @@ class _ProfilePageState extends State<ProfilePage> {
         child: _loggedIn == null
             ? const Center(
                 child: CircularProgressIndicator(color: AppColor.goldEnd))
-            : RefreshIndicator(
-                color: AppColor.goldEnd,
-                backgroundColor: AppColor.card,
+            : PullToRefresh(
                 onRefresh: _refresh,
                 child: _loggedIn!
                     ? _buildProfile(context)

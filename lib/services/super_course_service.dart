@@ -35,7 +35,7 @@ class SuperCourseService {
     final url = nextUrl != null && nextUrl.isNotEmpty
         ? _https(nextUrl)
         : '${URLs.baseUrl}$_path';
-    final res = await http.get(Uri.parse(url));
+    final res = await http.get(Uri.parse(url)).timeout(const Duration(seconds: 25));
     if (res.statusCode < 200 || res.statusCode >= 300) {
       throw Exception('خطا در دریافت مسیرهای آموزشی (${res.statusCode})');
     }
@@ -56,12 +56,14 @@ class SuperCourseService {
   /// از /v2/product/course/<id>/ کامل می‌شوند؛ خطای یکی، بقیه را خراب نمی‌کند.
   static Future<SuperCourse> fetchDetail(String idOrSlug) async {
     final key = Uri.encodeComponent(idOrSlug.trim());
-    final res = await http.get(Uri.parse('${URLs.baseUrl}$_path$key/'));
+    final res = await http
+        .get(Uri.parse('${URLs.baseUrl}$_path$key/'))
+        .timeout(const Duration(seconds: 25));
     if (res.statusCode == 404) {
       throw const SuperCourseNotFound();
     }
     if (res.statusCode < 200 || res.statusCode >= 300) {
-      throw Exception('خطا در دریافت مسیر آموزشی (${res.statusCode})');
+      throw Exception('خطا در دریافت دوره جامع (${res.statusCode})');
     }
     final data = _decode(res);
     if (data is! Map<String, dynamic>) throw const SuperCourseNotFound();
@@ -90,5 +92,5 @@ class SuperCourseService {
 class SuperCourseNotFound implements Exception {
   const SuperCourseNotFound();
   @override
-  String toString() => 'این مسیر آموزشی پیدا نشد';
+  String toString() => 'این دوره جامع پیدا نشد';
 }

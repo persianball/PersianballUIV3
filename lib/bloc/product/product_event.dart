@@ -8,4 +8,9 @@ abstract class ProductEvent extends Equatable {
   List<Object?> get props => [];
 }
 
-class FetchProducts extends ProductEvent {}
+class FetchProducts extends ProductEvent {
+  const FetchProducts({this.done});
+
+  /// وقتی درخواست تمام شد با نتیجه‌اش (موفق یا نه) کامل می‌شود.
+  final Completer<bool>? done;
+}

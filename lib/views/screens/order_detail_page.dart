@@ -6,6 +6,7 @@
 // پیش‌تر این صفحه داده‌ی ماک نشان می‌داد (اقلامِ ساختگی، آدرسِ ثابت، مالیاتِ
 // حساب‌شده از روی درصد) چون endpoint جزئیات وجود نداشت.
 import 'package:flutter/material.dart';
+import 'package:persian_ball/views/widgets/pull_to_refresh.dart';
 
 import 'package:persian_ball/constant/app_breakpoints.dart';
 import 'package:persian_ball/constant/app_color.dart';
@@ -44,23 +45,25 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
     _load();
   }
 
-  Future<void> _load() async {
+  Future<bool> _load() async {
     if (_order == null && mounted) setState(() => _loading = true);
     try {
       final order = await OrderService.fetchOrder(widget.orderId);
-      if (!mounted) return;
+      if (!mounted) return true;
       setState(() {
         _order = order;
         _error = null;
         _loading = false;
       });
+      return true;
     } catch (e) {
-      if (!mounted) return;
+      if (!mounted) return true;
       setState(() {
         // اگر نسخه‌ی لیست را داریم، خطای تازه‌سازی نباید صفحه را خالی کند
         _error = _order == null ? _messageOf(e) : null;
         _loading = false;
       });
+      return false;
     }
   }
 
@@ -101,8 +104,7 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
     if (_order != null) {
       return KeyedSubtree(
         key: const ValueKey('content'),
-        child: RefreshIndicator(
-          color: AppColor.pitchGreen,
+        child: PullToRefresh(
           onRefresh: _load,
           child: _content(_order!),
         ),
@@ -114,7 +116,10 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
     }
     return KeyedSubtree(
       key: const ValueKey('error'),
-      child: _errorView(_error ?? 'سفارش پیدا نشد'),
+      child: PullToRefresh(
+        onRefresh: _load,
+        child: PullToRefresh.fill(_errorView(_error ?? 'سفارش پیدا نشد')),
+      ),
     );
   }
 

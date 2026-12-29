@@ -2,6 +2,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:persian_ball/views/widgets/pull_to_refresh.dart';
 import 'package:persian_ball/views/widgets/full_picture.dart';
 import 'package:persian_ball/views/widgets/intro_video.dart';
 import 'package:persian_ball/views/widgets/near_viewport.dart';
@@ -87,13 +88,18 @@ class _CourseDetailPageState extends State<CourseDetailPage>
 
   /// «کشیدن برای تازه‌سازی»: جزییات دوره را دوباره می‌گیرد. اگر واریانتِ
   /// انتخاب‌شده دیگر فعال نباشد، اولین واریانت فعالِ جدید انتخاب می‌شود.
-  Future<void> _refresh() async {
+  Future<bool> _refresh() async {
     final future =
         CourseService.fetchCourseDetail(id: widget.id, refresh: true);
     setState(() => _future = future);
     try {
       final data = await future;
-      if (!mounted) return;
+      if (!mounted) return true;
+      // بارِ اول خطا داده بود؛ کارهای ورود به صفحه حالا انجام می‌شود
+      if (_lastData == null) {
+        _openFirstWeek(data);
+        _maybeOfferResume(data);
+      }
       _lastData = data;
       final active = _activeVariants(data);
       final stillValid = active.any((v) => v.id == _selectedVariantId);
@@ -101,8 +107,10 @@ class _CourseDetailPageState extends State<CourseDetailPage>
         setState(() =>
             _selectedVariantId = active.isEmpty ? null : active.first.id);
       }
+      return true;
     } catch (_) {
       // خطا را همان FutureBuilder نمایش می‌دهد
+      return false;
     }
   }
 
@@ -1139,8 +1147,8 @@ class _CourseDetailPageState extends State<CourseDetailPage>
   /// «بخشی از مسیرِ …»: لینک به سوپرکورسی که این دوره عضوش است.
   Widget _superCourseChip(SuperCourseRef path) {
     final label = path.name.isNotEmpty
-        ? 'بخشی از مسیر «${path.name}»'
-        : 'بخشی از یک مسیر آموزشی';
+        ? 'بخشی از «${path.name}»'
+        : 'بخشی از یک دوره جامع';
     return MouseRegion(
       cursor: SystemMouseCursors.click,
       child: GestureDetector(
@@ -1550,9 +1558,7 @@ class _CourseDetailPageState extends State<CourseDetailPage>
         backgroundColor: AppColor.obsidianBg,
         body: Directionality(
           textDirection: TextDirection.rtl,
-          child: RefreshIndicator(
-            color: AppColor.goldEnd,
-            backgroundColor: AppColor.surfaceContainer,
+          child: PullToRefresh(
             onRefresh: _refresh,
             child: FutureBuilder<CourseDetailResponse>(
             future: _future,
@@ -1566,8 +1572,8 @@ class _CourseDetailPageState extends State<CourseDetailPage>
               }
               if (snapshot.hasError || !snapshot.hasData) {
                 if (cached != null) return _body(cached);
-                return Center(
-                  child: Padding(
+                return PullToRefresh.fill(
+                  Padding(
                     padding: const EdgeInsets.all(16.0),
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
@@ -1581,7 +1587,7 @@ class _CourseDetailPageState extends State<CourseDetailPage>
                             style: TextStyle(fontFamily: 'Estedad', color: AppColor.onSurfaceVariant)),
                         const SizedBox(height: 12),
                         OutlinedButton(
-                          onPressed: () => setState(() => _future = CourseService.fetchCourseDetail(id: widget.id, refresh: true)),
+                          onPressed: _refresh,
                           style: OutlinedButton.styleFrom(
                               foregroundColor: AppColor.goldEnd,
                               side: const BorderSide(color: AppColor.goldEnd),

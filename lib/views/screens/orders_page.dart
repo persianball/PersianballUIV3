@@ -7,6 +7,7 @@
 // یکی نیست (پرداختِ ۱۹۸۲ ↔ سفارشِ ۲۰۹۷)، پس با آن نمی‌شد جزئیات سفارش را
 // گرفت و صفحه‌ی جزئیات مجبور بود داده‌ی ساختگی نشان دهد.
 import 'package:flutter/material.dart';
+import 'package:persian_ball/views/widgets/pull_to_refresh.dart';
 
 import 'package:persian_ball/constant/app_breakpoints.dart';
 import 'package:persian_ball/constant/app_color.dart';
@@ -51,8 +52,8 @@ class _OrdersPageState extends State<OrdersPage> {
     super.dispose();
   }
 
-  Future<void> _fetch({bool loadMore = false}) async {
-    if (!mounted) return;
+  Future<bool> _fetch({bool loadMore = false}) async {
+    if (!mounted) return false;
     setState(() {
       if (loadMore) {
         _loadingMore = true;
@@ -64,7 +65,7 @@ class _OrdersPageState extends State<OrdersPage> {
     try {
       final res = await OrderService.fetchOrders(
           nextUrl: loadMore ? _nextUrl : null);
-      if (!mounted) return;
+      if (!mounted) return true;
       setState(() {
         if (!loadMore) _orders.clear();
         // اگر وسطِ ورق زدن سفارشِ تازه‌ای ثبت شود، مرزِ صفحه‌ها جابه‌جا می‌شود
@@ -77,8 +78,9 @@ class _OrdersPageState extends State<OrdersPage> {
         _loadingMore = false;
         _error = null;
       });
+      return true;
     } catch (e) {
-      if (!mounted) return;
+      if (!mounted) return true;
       setState(() {
         _loading = false;
         _loadingMore = false;
@@ -87,6 +89,7 @@ class _OrdersPageState extends State<OrdersPage> {
           _error = e.toString().replaceFirst('Exception: ', '');
         }
       });
+      return false;
     }
   }
 
@@ -142,23 +145,26 @@ class _OrdersPageState extends State<OrdersPage> {
     if (_error != null) {
       return KeyedSubtree(
         key: const ValueKey('error'),
-        child: _ErrorView(message: _error!, onRetry: () => _fetch()),
+        child: PullToRefresh(
+          onRefresh: _fetch,
+          child: PullToRefresh.fill(
+              _ErrorView(message: _error!, onRetry: () => _fetch())),
+        ),
       );
     }
     if (_orders.isEmpty) {
       return KeyedSubtree(
         key: const ValueKey('empty'),
-        child: _EmptyView(onRetry: () => _fetch()),
+        child: PullToRefresh(
+          onRefresh: _fetch,
+          child: PullToRefresh.fill(_EmptyView(onRetry: () => _fetch())),
+        ),
       );
     }
     return KeyedSubtree(
       key: const ValueKey('list'),
-      child: RefreshIndicator(
-        color: AppColor.pitchGreen,
-        onRefresh: () async {
-          _nextUrl = null;
-          await _fetch();
-        },
+      child: PullToRefresh(
+        onRefresh: _fetch,
         child: _centerOnDesktop(
           ListView.builder(
             controller: _scroll,

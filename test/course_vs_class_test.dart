@@ -194,6 +194,6 @@ void main() {
           const MaterialApp(home: SuperCoursePage(idOrSlug: '77')));
       await t.pump(const Duration(seconds: 1));
     }, () => client);
-    expect(find.text('ویدیوی معرفی مسیر'), findsOneWidget);
+    expect(find.text('ویدیوی معرفی دوره'), findsOneWidget);
   });
 }

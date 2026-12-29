@@ -1,4 +1,6 @@
 
+import 'dart:async';
+
 import 'package:equatable/equatable.dart';
 import 'package:persian_ball/models/ProductModel.dart';
 
@@ -15,7 +17,10 @@ class FetchProductDetail extends ProductDetailEvent {
   /// کش را دور می‌زند (کشیدن برای تازه‌سازی).
   final bool refresh;
 
-  const FetchProductDetail(this.productId, {this.refresh = false});
+  /// وقتی درخواست تمام شد با نتیجه‌اش (موفق یا نه) کامل می‌شود.
+  final Completer<bool>? done;
+
+  const FetchProductDetail(this.productId, {this.refresh = false, this.done});
 
   @override
   List<Object?> get props => [productId, refresh];

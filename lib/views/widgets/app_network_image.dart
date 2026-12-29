@@ -10,7 +10,7 @@ import 'package:persian_ball/constant/app_shapes.dart';
 ///
 /// جایگزین Image.network خام: مصرف داده را کم می‌کند و از پرش لِی‌اوت و
 /// آیکن شکسته جلوگیری می‌کند.
-class AppNetworkImage extends StatelessWidget {
+class AppNetworkImage extends StatefulWidget {
   final String? url;
   final double? width;
   final double? height;
@@ -39,6 +39,55 @@ class AppNetworkImage extends StatelessWidget {
     this.fallbackUrls = const [],
     this.fallback,
   });
+
+  static final ValueNotifier<int> _retries = ValueNotifier(0);
+
+  /// عکس‌هایی که لود نشده‌اند دوباره گرفته می‌شوند؛ بقیه دست نمی‌خورند.
+  static void retryFailed() => _retries.value++;
+
+  @override
+  State<AppNetworkImage> createState() => _AppNetworkImageState();
+}
+
+class _AppNetworkImageState extends State<AppNetworkImage> {
+  bool _failed = false;
+  int _attempt = 0;
+
+  String? get url => widget.url;
+  double? get width => widget.width;
+  double? get height => widget.height;
+  BoxFit get fit => widget.fit;
+  String get fallbackAsset => widget.fallbackAsset;
+  BoxFit? get fallbackFit => widget.fallbackFit;
+  BorderRadius? get borderRadius => widget.borderRadius;
+  Widget? get fallback => widget.fallback;
+  List<String> get fallbackUrls => widget.fallbackUrls;
+
+  @override
+  void initState() {
+    super.initState();
+    AppNetworkImage._retries.addListener(_retry);
+  }
+
+  @override
+  void didUpdateWidget(AppNetworkImage old) {
+    super.didUpdateWidget(old);
+    if (old.url != widget.url) _failed = false;
+  }
+
+  @override
+  void dispose() {
+    AppNetworkImage._retries.removeListener(_retry);
+    super.dispose();
+  }
+
+  void _retry() {
+    if (!_failed) return;
+    setState(() {
+      _failed = false;
+      _attempt++;
+    });
+  }
 
   /// سقفِ عرضِ دیکود؛ بزرگ‌تر از این روی هیچ نمایشگری فرقی نمی‌کند.
   static const int _maxDecodeWidth = 1600;
@@ -70,24 +119,27 @@ class AppNetworkImage extends StatelessWidget {
           : math.min(_maxDecodeWidth, (logical * dpr).ceil());
 
       return _clip(CachedNetworkImage(
+        key: ValueKey(_attempt),
         imageUrl: url!,
         width: width,
         height: height,
         fit: fit,
         memCacheWidth: decodeWidth,
         placeholder: (_, __) => _skeleton(),
-        errorWidget: (_, __, ___) => fallbackUrls.isEmpty
-            ? _fallback()
-            : AppNetworkImage(
-                url: fallbackUrls.first,
-                fallbackUrls: fallbackUrls.sublist(1),
-                width: width,
-                height: height,
-                fit: fit,
-                fallbackAsset: fallbackAsset,
-                fallbackFit: fallbackFit,
-                fallback: fallback,
-              ),
+        errorWidget: (_, __, ___) {
+          _failed = true;
+          if (fallbackUrls.isEmpty) return _fallback();
+          return AppNetworkImage(
+            url: fallbackUrls.first,
+            fallbackUrls: fallbackUrls.sublist(1),
+            width: width,
+            height: height,
+            fit: fit,
+            fallbackAsset: fallbackAsset,
+            fallbackFit: fallbackFit,
+            fallback: fallback,
+          );
+        },
       ));
     });
   }

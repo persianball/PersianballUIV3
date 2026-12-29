@@ -13,17 +13,22 @@ class ProductDetailBloc extends Bloc<ProductDetailEvent, ProductDetailState> {
           : ProductService.cachedProductDetail(event.productId);
       if (cached != null) {
         emit(ProductDetailLoaded(cached));
+        event.done?.complete(true);
         return;
       }
-      emit(ProductDetailLoading());
+      // هنگامِ تازه‌سازی محصولِ روی صفحه می‌ماند، حتی اگر درخواست شکست بخورد
+      final hadProduct = event.refresh && state is ProductDetailLoaded;
+      if (!hadProduct) emit(ProductDetailLoading());
 
       try {
         final product = await ProductService.fetchProductDetail(
             event.productId,
             refresh: event.refresh);
         emit(ProductDetailLoaded(product));
+        event.done?.complete(true);
       } catch (e) {
-        emit(ProductDetailError(e.toString()));
+        if (!hadProduct) emit(ProductDetailError(e.toString()));
+        event.done?.complete(false);
       }
 
 

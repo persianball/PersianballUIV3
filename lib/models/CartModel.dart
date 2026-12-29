@@ -73,12 +73,15 @@ class CartItemFromBackend{
   final int? classes;
   final CourseInCart? course;
   final int? support_coach;
+
+  /// آیتم یک دوره‌ی جامع است؛ [course] مشخصاتِ همان را دارد.
+  final bool isSuperCourse;
   final int quantity;
   final int id;
 
   CartItemFromBackend({
     required this.id,required this.quantity,this.product,this.classes,this.support_coach,
-    this.course
+    this.course, this.isSuperCourse = false
 });
 
 
@@ -97,12 +100,17 @@ class CartItemFromBackend{
   }
 
   factory CartItemFromBackend.fromJson(Map<String, dynamic> json) {
+    final superCourse = json['super_course'];
+    final isSuper = json['course'] == null && superCourse is Map<String, dynamic>;
 
     return CartItemFromBackend(
         id: requireInt(json['id'], 'items[].id'),
         quantity: asInt(json['quantity']) ?? 1,
         product: json['product']==null? null:ProductInCart.fromJson(json['product']),
-      course: json['course']==null?null:CourseInCart.fromJson(json['course']),
+      course: isSuper
+          ? CourseInCart.fromJson(superCourse)
+          : json['course']==null?null:CourseInCart.fromJson(json['course']),
+        isSuperCourse: isSuper,
         classes: asInt(json['classes']),
         support_coach: asInt(json['support_coach']),
 
@@ -218,7 +226,7 @@ class CourseInCart{
         price: asInt(json['price']),
         location: json['location'],
         coach: asInt(json['coach']),
-        courseName: json['course_name'],
+        courseName: json['course_name'] ?? json['name_farsi'],
         giftProduct:json['gift_product'] != null ? ProductVariant.fromJson(json['gift_product']) : null,
         id:requireInt(json['id'], 'course.id'),
         shipmentRequired:json['shipment_required'],

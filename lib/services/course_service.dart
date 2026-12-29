@@ -28,7 +28,7 @@ class CourseService {
         : Uri.parse(
             '${URLs.baseUrl}v2/product/course/?category=$category');
 
-    final res = await http.get(uri);
+    final res = await http.get(uri).timeout(const Duration(seconds: 25));
     if (res.statusCode >= 200 && res.statusCode < 300) {
       final data =
           jsonDecode(utf8.decode(res.bodyBytes)) as Map<String, dynamic>;
@@ -40,6 +40,8 @@ class CourseService {
   static final TimedCache<int, CourseDetailResponse> _detailCache =
       TimedCache();
 
+  static void clearCache() => _detailCache.clear();
+
   /// جزییاتِ دوره؛ بازدیدِ دوباره در چند دقیقه از حافظه می‌آید.
   static Future<CourseDetailResponse> fetchCourseDetail(
           {required int id, bool refresh = false}) =>
@@ -47,7 +49,7 @@ class CourseService {
 
   static Future<CourseDetailResponse> _loadCourseDetail(int id) async {
     final uri = Uri.parse('${URLs.baseUrl}v2/product/course/$id/');
-    final res = await http.get(uri);
+    final res = await http.get(uri).timeout(const Duration(seconds: 25));
     if (res.statusCode >= 200 && res.statusCode < 300) {
       final data =
           jsonDecode(utf8.decode(res.bodyBytes)) as Map<String, dynamic>;
@@ -66,12 +68,27 @@ class CourseService {
     final res = await http.get(uri, headers: {
       'Authorization': 'token $token',
       'Accept': 'application/json',
-    });
+    }).timeout(const Duration(seconds: 25));
     if (res.statusCode >= 200 && res.statusCode < 300) {
       final data =
           jsonDecode(utf8.decode(res.bodyBytes)) as Map<String, dynamic>;
       return MyCoursesResponse.fromJson(data);
     }
     throw Exception('خطا در دریافت لیست دوره‌های کاربر (${res.statusCode})');
+  }
+
+  /// یک دوره‌ی خریداری‌شده، یا null. فهرست صفحه‌بندی دارد؛ تا پیدا شدن جلو
+  /// می‌رویم.
+  static Future<MyCourse?> findUserCourse(
+      BuildContext context, int courseId) async {
+    String? next;
+    do {
+      final page = await fetchUserCourses(context, nextPageUrl: next);
+      for (final c in page.results) {
+        if (c.courseId == courseId) return c;
+      }
+      next = page.next;
+    } while (next != null && next.isNotEmpty && context.mounted);
+    return null;
   }
 }

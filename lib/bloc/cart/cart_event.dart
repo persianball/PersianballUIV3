@@ -44,8 +44,10 @@ class UpdateQuantity extends CartEvent {
   final int? productId;
   final int? courseId;
   final int quantity;
+  final bool superCourse;
 
-  const UpdateQuantity(this.context, this.itemId,this.productId,this.courseId, this.quantity);
+  const UpdateQuantity(this.context, this.itemId,this.productId,this.courseId, this.quantity,
+      {this.superCourse = false});
 
   @override
   List<Object?> get props => [context, itemId, quantity];
@@ -56,8 +58,12 @@ class AddCourseToCart extends CartEvent {
   final int courseId;
   final int quantity;
 
-  const AddCourseToCart(this.context, this.courseId, this.quantity);
+  /// [courseId] شناسه‌ی یک دوره‌ی جامع است
+  final bool superCourse;
+
+  const AddCourseToCart(this.context, this.courseId, this.quantity,
+      {this.superCourse = false});
 
   @override
-  List<Object?> get props => [context, courseId, quantity];
+  List<Object?> get props => [context, courseId, quantity, superCourse];
 }

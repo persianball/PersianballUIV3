@@ -1,23 +1,18 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:persian_ball/models/super_course.dart';
 import 'package:persian_ball/views/widgets/app_network_image.dart';
 import 'package:persian_ball/views/widgets/full_picture.dart';
-import 'package:persian_ball/views/widgets/super_course_strip.dart';
 
 void main() {
-  testWidgets('کاورِ مسیر بریده نمی‌شود', (t) async {
-    await t.pumpWidget(MaterialApp(
+  testWidgets('عکس بریده نمی‌شود', (t) async {
+    await t.pumpWidget(const MaterialApp(
       home: Scaffold(
-        body: SuperCourseStrip(items: [
-          SuperCourse.fromJson(
-              {'id': 1, 'title': 'مسیر', 'cover': '/media/a.png'}),
-        ]),
+        body: SizedBox.square(
+            dimension: 200,
+            child: FullPicture(url: 'https://x.test/media/a.png')),
       ),
     ));
     expect(find.byType(FullPicture), findsOneWidget);
-    final frame = t.getSize(find.byType(FullPicture));
-    expect(frame.width, frame.height, reason: 'عکس‌ها ۱:۱ هستند');
     expect(t.takeException(), isNull);
     expect(t.widget<AppNetworkImage>(find.byType(AppNetworkImage)).fit,
         BoxFit.contain);

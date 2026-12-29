@@ -5,6 +5,8 @@ import 'dart:async';
 
 import 'package:carousel_slider/carousel_slider.dart';
 import 'package:flutter/material.dart';
+import 'package:persian_ball/views/widgets/pull_to_refresh.dart';
+import 'package:persian_ball/services/product_service.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:persian_ball/views/widgets/app_logo.dart';
 import 'package:persian_ball/constant/app_breakpoints.dart';
@@ -79,19 +81,28 @@ class _HomePageState extends State<HomePage> {
   /// همه‌ی داده‌های صفحه‌ی خانه را دوباره می‌گیرد. Future برمی‌گرداند تا
   /// نشانگر «کشیدن برای تازه‌سازی» تا پایان واقعیِ بارگذاری بچرخد؛ پیش‌تر
   /// چون هیچ‌چیز await نمی‌شد، حلقه بلافاصله محو می‌شد.
-  Future<void> reloadHomePage() async {
-    final productBloc = context.read<ProductBloc>();
-    productBloc.add(FetchProducts());
+  Future<bool> reloadHomePage() async {
+    final done = Completer<bool>();
+    context.read<ProductBloc>().add(FetchProducts(done: done));
     context.read<CartBloc>().add(LoadCart(context));
     await Future.wait<void>([
-      productBloc.stream
-          .firstWhere((s) => s is! ProductLoading)
-          .timeout(const Duration(seconds: 20),
-              onTimeout: () => productBloc.state)
-          .then((_) {}),
+      done.future,
       _loadFeaturedCourse(),
       _loadUserName(),
     ]);
+    return done.future;
+  }
+
+  /// کشیدنِ صفحه: همه‌چیز از سرور، بدونِ کش.
+  Future<bool> _refresh() async {
+    ProductService.clearCache();
+    CourseService.clearCache();
+    UserMessageService.refreshUnread();
+    final slider = SliderService.forPage(SliderPage.home,
+        width: MediaQuery.sizeOf(context).width, forceRefresh: true);
+    final ok = await reloadHomePage();
+    await slider;
+    return ok;
   }
 
   Future<void> _loadFeaturedCourse() async {
@@ -192,7 +203,12 @@ class _HomePageState extends State<HomePage> {
                   heroHeight: heroHeight,
                 );
               }
-              if (state is ProductError) return _buildError(state.message);
+              if (state is ProductError) {
+                return PullToRefresh(
+                  onRefresh: _refresh,
+                  child: PullToRefresh.fill(_buildError(state.message)),
+                );
+              }
               if (state is ProductLoaded) {
                 final all = state.products;
                 final categories = CatalogService.categoriesFrom(all);
@@ -200,15 +216,8 @@ class _HomePageState extends State<HomePage> {
                 final flashProducts =
                     all.where((p) => (p.discountPercentage ?? 0) > 0).toList();
 
-                return RefreshIndicator(
-                  color: AppColor.pitchGreen,
-                  backgroundColor: AppColor.card,
-                  onRefresh: () => Future.wait<void>([
-                    reloadHomePage(),
-                    SliderService.forPage(SliderPage.home,
-                        width: MediaQuery.sizeOf(context).width,
-                        forceRefresh: true),
-                  ]),
+                return PullToRefresh(
+                  onRefresh: _refresh,
                   child: NotificationListener<ScrollEndNotification>(
                   onNotification: (n) {
                     if (isBigScreen && fullHero && n.depth == 0) {

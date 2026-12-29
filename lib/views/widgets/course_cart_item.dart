@@ -40,7 +40,8 @@ class _CourseCartItemCardState extends State<CourseCartItemCard> {
   void _changeQuantity(int next) {
     if (next < 1) return;
     context.read<CartBloc>().add(UpdateQuantity(context,
-        widget.cartItemFromBackend.id, null, widget.cartItemFromBackend.course!.id, next));
+        widget.cartItemFromBackend.id, null, widget.cartItemFromBackend.course!.id, next,
+        superCourse: widget.cartItemFromBackend.isSuperCourse));
     setState(() => isLoading = true);
   }
 

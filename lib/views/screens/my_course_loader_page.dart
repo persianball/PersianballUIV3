@@ -8,6 +8,7 @@
 // بود صفحه‌ی ورود می‌آید و بعدِ ورود همین‌جا ادامه می‌دهیم)، بعد فهرستِ
 // دوره‌های کاربر را می‌گیریم و دوره را با همان شناسه پیدا می‌کنیم.
 import 'package:flutter/material.dart';
+import 'package:persian_ball/views/widgets/pull_to_refresh.dart';
 
 import 'package:persian_ball/constant/app_breakpoints.dart';
 import 'package:persian_ball/constant/app_color.dart';
@@ -61,20 +62,8 @@ class _MyCourseLoaderPageState extends State<MyCourseLoaderPage> {
 
   Future<void> _load() async {
     try {
-      // فهرستِ دوره‌های کاربر صفحه‌بندی دارد؛ تا پیدا شدن جلو می‌رویم
-      String? next;
-      MyCourse? found;
-      do {
-        final page =
-            await CourseService.fetchUserCourses(context, nextPageUrl: next);
-        for (final c in page.results) {
-          if (c.courseId == widget.courseId) {
-            found = c;
-            break;
-          }
-        }
-        next = page.next;
-      } while (found == null && next != null && next.isNotEmpty);
+      final found =
+          await CourseService.findUserCourse(context, widget.courseId);
       if (!mounted) return;
       setState(() {
         _course = found;
@@ -89,6 +78,15 @@ class _MyCourseLoaderPageState extends State<MyCourseLoaderPage> {
     }
   }
 
+  Future<bool> _refresh() async {
+    if (!await AuthService.isLoggedIn()) {
+      if (mounted) setState(() => _phase = _Phase.needLogin);
+      return true;
+    }
+    await _load();
+    return _phase != _Phase.error;
+  }
+
   @override
   Widget build(BuildContext context) {
     switch (_phase) {
@@ -98,6 +96,7 @@ class _MyCourseLoaderPageState extends State<MyCourseLoaderPage> {
         return _Shell(child: _Skeleton());
       case _Phase.needLogin:
         return _Shell(
+          onRefresh: _refresh,
           child: _Message(
             icon: Icons.lock_outline_rounded,
             title: 'برای دیدنِ این دوره وارد شو',
@@ -110,6 +109,7 @@ class _MyCourseLoaderPageState extends State<MyCourseLoaderPage> {
         );
       case _Phase.notFound:
         return _Shell(
+          onRefresh: _refresh,
           child: _Message(
             icon: Icons.school_outlined,
             title: 'این دوره در دوره‌های تو نیست',
@@ -123,6 +123,7 @@ class _MyCourseLoaderPageState extends State<MyCourseLoaderPage> {
         );
       case _Phase.error:
         return _Shell(
+          onRefresh: _refresh,
           child: _Message(
             icon: Icons.wifi_off_rounded,
             title: 'مشکلی پیش آمد',
@@ -147,8 +148,9 @@ class _MyCourseLoaderPageState extends State<MyCourseLoaderPage> {
 }
 
 class _Shell extends StatelessWidget {
-  const _Shell({required this.child});
+  const _Shell({required this.child, this.onRefresh});
   final Widget child;
+  final Future<bool> Function()? onRefresh;
 
   @override
   Widget build(BuildContext context) {
@@ -163,7 +165,10 @@ class _Shell extends StatelessWidget {
           title: const Text('دوره‌ی من',
               style: TextStyle(fontFamily: 'Estedad', color: AppColor.ink)),
         ),
-        body: child,
+        body: onRefresh == null
+            ? child
+            : PullToRefresh(
+                onRefresh: onRefresh!, child: PullToRefresh.fill(child)),
       ),
     );
   }

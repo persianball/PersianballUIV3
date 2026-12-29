@@ -75,7 +75,8 @@ class CartBloc extends Bloc<CartEvent, CartState> {
       // Avoid emitting CartLoading to prevent full-screen refresh
       try {
         await CartService.updateQuantity(event.context, event.itemId,
-            event.productId, event.courseId, event.quantity);
+            event.productId, event.courseId, event.quantity,
+            superCourse: event.superCourse);
         final cart = await CartService.fetchCart(event.context);
         emit(CartLoaded(cart));
       } catch (e) {
@@ -87,7 +88,8 @@ class CartBloc extends Bloc<CartEvent, CartState> {
       emit(CartLoading());
       try {
         await CartService.addCourseToCart(
-            event.context, event.courseId, event.quantity);
+            event.context, event.courseId, event.quantity,
+            superCourse: event.superCourse);
         emit(CartItemAdded('این دوره به سبد خرید اضافه شد'));
         final cart = await CartService.fetchCart(event.context);
         emit(CartLoaded(cart));

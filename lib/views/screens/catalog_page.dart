@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:persian_ball/constant/app_shapes.dart';
 
 import 'package:flutter/material.dart';
+import 'package:persian_ball/views/widgets/pull_to_refresh.dart';
+import 'package:persian_ball/services/product_service.dart';
 import 'package:persian_ball/constant/app_breakpoints.dart';
 import 'package:persian_ball/views/widgets/category_pill_bar.dart';
 import 'package:persian_ball/constant/app_color.dart';
@@ -63,13 +65,16 @@ class _CatalogPageState extends State<CatalogPage> {
     super.dispose();
   }
 
-  Future<void> _fetch() async {
+  /// محصولاتِ روی صفحه تا رسیدنِ فهرستِ تازه می‌مانند.
+  Future<bool> _fetch() async {
+    ProductService.clearCache();
     setState(() {
-      _loading = true;
+      _loading = _all.isEmpty;
       _error = null;
     });
     try {
       final products = await CatalogService.fetchAllProducts();
+      if (!mounted) return true;
       setState(() {
         _all = products;
         _categories = CatalogService.categoriesFrom(products);
@@ -77,11 +82,14 @@ class _CatalogPageState extends State<CatalogPage> {
       });
       AnalyticsService.viewItemList(
           listName: 'catalog', count: products.length);
+      return true;
     } catch (e) {
+      if (!mounted) return false;
       setState(() {
-        _error = 'دریافت محصولات ناموفق بود';
+        if (_all.isEmpty) _error = 'دریافت محصولات ناموفق بود';
         _loading = false;
       });
+      return false;
     }
   }
 
@@ -321,8 +329,9 @@ class _CatalogPageState extends State<CatalogPage> {
     }
 
     if (_error != null) {
-      return Center(
-        child: Column(
+      return PullToRefresh(
+        onRefresh: _fetch,
+        child: PullToRefresh.fill(Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             const Icon(Icons.wifi_off, size: 40, color: AppColor.outlineDark),
@@ -339,13 +348,14 @@ class _CatalogPageState extends State<CatalogPage> {
                   style: AppTextStyles.labelSm.copyWith(color: AppColor.onGold)),
             ),
           ],
-        ),
+        )),
       );
     }
 
     if (results.isEmpty) {
-      return Center(
-        child: Padding(
+      return PullToRefresh(
+        onRefresh: _fetch,
+        child: PullToRefresh.fill(Padding(
           padding: const EdgeInsets.all(24),
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -364,7 +374,7 @@ class _CatalogPageState extends State<CatalogPage> {
               ),
             ],
           ),
-        ),
+        )),
       );
     }
 
@@ -372,9 +382,7 @@ class _CatalogPageState extends State<CatalogPage> {
       // دسکتاپ: گرید داخل پوسته‌ی مرکزی ۱۲۰۰ پیکسلی؛ عرض کارت از عرض واقعی
       // پوسته و تعداد ستون محاسبه می‌شود تا دقیقاً ۴ ستون با فاصله‌ی ۱۶
       // پیکسلی جا شود.
-      return RefreshIndicator(
-        color: AppColor.pitchGreen,
-        backgroundColor: AppColor.card,
+      return PullToRefresh(
         onRefresh: _fetch,
         child: SingleChildScrollView(
           controller: _scrollController,
@@ -401,9 +409,7 @@ class _CatalogPageState extends State<CatalogPage> {
       );
     }
 
-    return RefreshIndicator(
-      color: AppColor.pitchGreen,
-      backgroundColor: AppColor.card,
+    return PullToRefresh(
       onRefresh: _fetch,
       child: SingleChildScrollView(
         controller: _scrollController,

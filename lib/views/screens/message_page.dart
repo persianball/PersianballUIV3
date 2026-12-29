@@ -6,6 +6,7 @@
 // نشان می‌داد. سرور فقط یک لیستِ خواندنیِ پیام دارد، پس این صفحه همان را
 // نشان می‌دهد: عنوان، متن، تاریخ و نشانِ خوانده‌نشده.
 import 'package:flutter/material.dart';
+import 'package:persian_ball/views/widgets/pull_to_refresh.dart';
 
 import 'package:persian_ball/constant/app_breakpoints.dart';
 import 'package:persian_ball/constant/app_color.dart';
@@ -48,8 +49,8 @@ class _MessagePageState extends State<MessagePage> {
     super.dispose();
   }
 
-  Future<void> _fetch({bool loadMore = false}) async {
-    if (!mounted) return;
+  Future<bool> _fetch({bool loadMore = false}) async {
+    if (!mounted) return false;
     setState(() {
       if (loadMore) {
         _loadingMore = true;
@@ -61,7 +62,7 @@ class _MessagePageState extends State<MessagePage> {
     try {
       final res =
           await UserMessageService.fetch(nextUrl: loadMore ? _nextUrl : null);
-      if (!mounted) return;
+      if (!mounted) return true;
       setState(() {
         if (!loadMore) _messages.clear();
         _messages.addAll(res.results);
@@ -71,8 +72,9 @@ class _MessagePageState extends State<MessagePage> {
         _error = null;
       });
       _syncUnreadBadge();
+      return true;
     } catch (e) {
-      if (!mounted) return;
+      if (!mounted) return true;
       setState(() {
         _loading = false;
         _loadingMore = false;
@@ -81,6 +83,7 @@ class _MessagePageState extends State<MessagePage> {
           _error = e.toString().replaceFirst('Exception: ', '');
         }
       });
+      return false;
     }
   }
 
@@ -171,23 +174,26 @@ class _MessagePageState extends State<MessagePage> {
     if (_error != null) {
       return KeyedSubtree(
         key: const ValueKey('error'),
-        child: _ErrorView(message: _error!, onRetry: () => _fetch()),
+        child: PullToRefresh(
+          onRefresh: _fetch,
+          child: PullToRefresh.fill(
+              _ErrorView(message: _error!, onRetry: () => _fetch())),
+        ),
       );
     }
     if (_messages.isEmpty) {
       return KeyedSubtree(
         key: const ValueKey('empty'),
-        child: _EmptyView(onRetry: () => _fetch()),
+        child: PullToRefresh(
+          onRefresh: _fetch,
+          child: PullToRefresh.fill(_EmptyView(onRetry: () => _fetch())),
+        ),
       );
     }
     return KeyedSubtree(
       key: const ValueKey('list'),
-      child: RefreshIndicator(
-        color: AppColor.pitchGreen,
-        onRefresh: () async {
-          _nextUrl = null;
-          await _fetch();
-        },
+      child: PullToRefresh(
+        onRefresh: _fetch,
         child: _centerOnDesktop(
           ListView.builder(
             controller: _scroll,

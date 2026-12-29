@@ -10,7 +10,9 @@ class ProductService {
 
   static Future<List<Product>> fetchProducts() async {
     try {
-      final response = await http.get(Uri.parse(baseUrl+"/v2/product/product/"));
+      final response = await http
+          .get(Uri.parse(baseUrl+"/v2/product/product/"))
+          .timeout(const Duration(seconds: 25));
 
       if (response.statusCode == 200) {
         final data = jsonDecode(response.body);
@@ -26,6 +28,9 @@ class ProductService {
 
   static final TimedCache<int, ProductDetail> _detailCache = TimedCache();
 
+  /// تازه‌سازیِ فهرست‌ها جزییاتِ کش‌شده را هم کنار می‌گذارد.
+  static void clearCache() => _detailCache.clear();
+
   static ProductDetail? cachedProductDetail(int productId) =>
       _detailCache.peek(productId);
 
@@ -38,7 +43,7 @@ class ProductService {
     try {
       final response = await http.get(
         Uri.parse('${URLs.baseUrl}/v2/product/product/${productId}/'),
-      );
+      ).timeout(const Duration(seconds: 25));
       if (response.statusCode == 200) {
         final data = jsonDecode(response.body);
         return  ProductDetail.fromJson(data);

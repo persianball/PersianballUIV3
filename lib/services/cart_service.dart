@@ -7,6 +7,9 @@ import 'package:persian_ball/models/CartModel.dart';
 import '../constant/urls.dart';
 
 class CartService {
+  /// نامِ فیلدِ دوره‌ی جامع در سبد؛ با بک‌اند هماهنگ شود.
+  static const String superCourseField = 'super_course';
+
   // دریافت سبد خرید
   static Future<AllCartFromBackend> fetchCart(BuildContext context) async {
     final token = await _getToken();
@@ -113,7 +116,8 @@ class CartService {
 
   // افزودن دوره به سبد
   static Future<void> addCourseToCart(
-      BuildContext context, int courseId, int quantity) async {
+      BuildContext context, int courseId, int quantity,
+      {bool superCourse = false}) async {
     final token = await _getToken();
     if (token == null || token.isEmpty) {
       await showDialog<void>(
@@ -149,7 +153,7 @@ class CartService {
         'Content-Type': 'application/json',
       },
       body: jsonEncode({
-        'course': courseId,
+        superCourse ? superCourseField : 'course': courseId,
         'quantity': quantity,
       }),
     );
@@ -200,7 +204,8 @@ class CartService {
 
   // به‌روزرسانی تعداد
   static Future<void> updateQuantity(BuildContext context, int itemId,
-      int? productId, int? courseid, int quantity) async {
+      int? productId, int? courseid, int quantity,
+      {bool superCourse = false}) async {
     final token = await _getToken();
     if (token == null || token.isEmpty) {
       await showDialog<void>(
@@ -235,7 +240,12 @@ class CartService {
         'Content-Type': 'application/json',
       },
       body: jsonEncode(
-          {'quantity': quantity, 'product': productId, 'course': courseid}),
+          {
+            'quantity': quantity,
+            'product': productId,
+            'course': superCourse ? null : courseid,
+            if (superCourse) superCourseField: courseid,
+          }),
     );
 
     if (response.statusCode != 200) {

@@ -13,6 +13,8 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:persian_ball/views/widgets/pull_to_refresh.dart';
+import 'package:persian_ball/services/course_service.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:video_player/video_player.dart';
@@ -48,8 +50,10 @@ class MyCourseDetailPage extends StatefulWidget {
 }
 
 class _MyCourseDetailPageState extends State<MyCourseDetailPage> {
-  late final List<CourseLesson> _lessons =
-      flattenLessons(widget.myCourse.courseDetail.detail.weeks);
+  late MyCourse _course = widget.myCourse;
+
+  late List<CourseLesson> _lessons =
+      flattenLessons(_course.courseDetail.detail.weeks);
 
   /// پیشرفت و درسِ فعلی به‌صورت Listenable نگه داشته می‌شوند تا فهرستِ
   /// درس‌ها (چه در شیت، چه در ستونِ دسکتاپ) بدون rebuildِ کلِ صفحه
@@ -82,14 +86,14 @@ class _MyCourseDetailPageState extends State<MyCourseDetailPage> {
   Duration _lastReported = Duration.zero;
   bool _reachedEnd = false;
 
-  int get _courseId => widget.myCourse.courseDetail.id;
+  int get _courseId => _course.courseDetail.id;
 
   @override
   void initState() {
     super.initState();
     _player
       ..setInfo(
-          title: widget.myCourse.courseDetail.courseTitle,
+          title: _course.courseDetail.courseTitle,
           poster: _coursePoster)
       ..onQuality = _setQuality
       ..onBack = () {
@@ -117,8 +121,29 @@ class _MyCourseDetailPageState extends State<MyCourseDetailPage> {
     _boot();
   }
 
+  /// درس‌ها و عکس‌های تازه از سرور؛ ویدیویی که در حال پخش است قطع نمی‌شود.
+  Future<bool> _refresh() async {
+    final MyCourse? fresh;
+    try {
+      fresh = await CourseService.findUserCourse(context, _course.courseId);
+    } catch (_) {
+      return false;
+    }
+    if (fresh == null) return false;
+    if (!mounted) return true;
+    setState(() {
+      _course = fresh!;
+      _lessons = flattenLessons(_course.courseDetail.detail.weeks);
+      final playing = _current?.progressKey;
+      for (final l in _lessons) {
+        if (l.progressKey == playing) _current = l;
+      }
+    });
+    return true;
+  }
+
   String? get _coursePoster {
-    final d = widget.myCourse.courseDetail;
+    final d = _course.courseDetail;
     return d.videoThumbnail ?? (d.images.isNotEmpty ? d.images.first : d.image);
   }
 
@@ -446,7 +471,7 @@ class _MyCourseDetailPageState extends State<MyCourseDetailPage> {
       height: height,
       child: GlassVideoPlayer(
         model: _player,
-        heroTag: 'mycourse_${widget.myCourse.courseId}',
+        heroTag: 'mycourse_${_course.courseId}',
       ),
     );
 
@@ -645,7 +670,7 @@ class _MyCourseDetailPageState extends State<MyCourseDetailPage> {
 
   /// کارتِ دوره: عنوان، مربی، حلقه‌ی پیشرفت و بج‌های خلاصه.
   Widget _courseCard() {
-    final course = widget.myCourse;
+    final course = _course;
     final detail = course.courseDetail;
 
     return ValueListenableBuilder<CourseProgress>(
@@ -977,9 +1002,9 @@ class _MyCourseDetailPageState extends State<MyCourseDetailPage> {
 
   /// معرفی دوره و پیش‌نیازها — جمع‌شونده تا صفحه شلوغ نشود.
   Widget _aboutCard() {
-    final description = widget.myCourse.courseDescription.trim();
+    final description = _course.courseDescription.trim();
     final prerequisite =
-        widget.myCourse.courseDetail.detail.preRequirement.trim();
+        _course.courseDetail.detail.preRequirement.trim();
     if (description.isEmpty && prerequisite.isEmpty) {
       return const SizedBox.shrink();
     }
@@ -1137,7 +1162,10 @@ class _MyCourseDetailPageState extends State<MyCourseDetailPage> {
     final playerHeight = _playerHeight(context, desktop: false);
     final topPadding = MediaQuery.of(context).padding.top;
 
-    return CustomScrollView(
+    return PullToRefresh(
+      onRefresh: _refresh,
+      edgeOffset: topPadding + playerHeight,
+      child: CustomScrollView(
       controller: _scroll,
       physics: const BouncingScrollPhysics(
           parent: AlwaysScrollableScrollPhysics()),
@@ -1190,6 +1218,7 @@ class _MyCourseDetailPageState extends State<MyCourseDetailPage> {
         // جای دکمه‌ی شناورِ «فهرست درس‌ها»
         const SliverToBoxAdapter(child: SizedBox(height: 96)),
       ],
+      ),
     );
   }
 

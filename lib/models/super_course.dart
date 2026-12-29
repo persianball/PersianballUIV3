@@ -135,6 +135,11 @@ class SuperCourse {
   final int sortingOrder;
   final List<SuperCourseItem> courses;
 
+  /// قیمتِ خودِ دوره‌ی جامع، جدا از جمعِ دوره‌های داخلش. صفر یعنی سرور
+  /// هنوز قیمتی نداده و خریدنی نیست.
+  final int price;
+  final int discountPercentage;
+
   const SuperCourse({
     required this.id,
     required this.nameFarsi,
@@ -145,11 +150,17 @@ class SuperCourse {
     this.video = '',
     this.sortingOrder = 0,
     this.courses = const [],
+    this.price = 0,
+    this.discountPercentage = 0,
   });
+
+  int get finalPrice => discountPercentage > 0
+      ? price - (price * discountPercentage) ~/ 100
+      : price;
 
   String get title => nameFarsi.isNotEmpty
       ? nameFarsi
-      : (nameEnglish.isNotEmpty ? nameEnglish : 'مسیر آموزشی');
+      : (nameEnglish.isNotEmpty ? nameEnglish : 'دوره جامع');
 
   /// آدرسِ صفحه: نامِ انگلیسی اگر قابلِ استفاده در لینک باشد، وگرنه شناسه.
   String get route {
@@ -174,6 +185,8 @@ class SuperCourse {
         video: _str(j['video']),
         sortingOrder: _int(j['sorting_order']),
         courses: SuperCourseItem.listFrom(j['courses']),
+        price: _int(j['price'] ?? j['course_price']),
+        discountPercentage: _int(j['discount_percentage']),
       );
 
   SuperCourse withCourses(List<SuperCourseItem> list) => SuperCourse(
@@ -186,6 +199,8 @@ class SuperCourse {
         video: video,
         sortingOrder: sortingOrder,
         courses: list,
+        price: price,
+        discountPercentage: discountPercentage,
       );
 }
 

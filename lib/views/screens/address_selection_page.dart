@@ -1,5 +1,6 @@
 // lib/views/screens/address_selection_page.dart
 import 'package:flutter/material.dart';
+import 'package:persian_ball/views/widgets/pull_to_refresh.dart';
 import 'package:persian_ball/constant/app_shapes.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:persian_ball/bloc/address/address_event.dart';
@@ -61,6 +62,14 @@ class _AddressSelectionPageState extends State<AddressSelectionPage> {
   /// و بعد خلاصه‌ی سفارش پرش نداشته باشد.
   static const double _desktopMaxWidth = 1080;
 
+  Future<bool> _refresh() async {
+    final bloc = context.read<AddressBloc>();
+    final result = bloc.stream
+        .firstWhere((s) => s is AddressLoaded || s is AddressError);
+    bloc.add(LoadAddresses(context));
+    return await result is AddressLoaded;
+  }
+
   @override
   Widget build(BuildContext context) {
     final bool desktop = AppBreakpoints.isDesktop(context);
@@ -86,7 +95,9 @@ class _AddressSelectionPageState extends State<AddressSelectionPage> {
               ),
           ],
         ),
-        body: BlocConsumer<AddressBloc, AddressState>(
+        body: PullToRefresh(
+          onRefresh: _refresh,
+          child: BlocConsumer<AddressBloc, AddressState>(
           listener: (context, state) {
             if (state is AddressError) {
               ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(state.message)));
@@ -102,8 +113,13 @@ class _AddressSelectionPageState extends State<AddressSelectionPage> {
                   ? _desktopBody(state.list)
                   : _mobileBody(state.list);
             }
+            if (state is AddressError) {
+              return PullToRefresh.fill(
+                  LoadErrorView(message: state.message, onRetry: _refresh));
+            }
             return const SizedBox();
           },
+        ),
         ),
       ),
     );
@@ -122,8 +138,9 @@ class _AddressSelectionPageState extends State<AddressSelectionPage> {
           ),
           Expanded(
             child: list.isEmpty
-                ? _emptyState()
+                ? PullToRefresh.fill(_emptyState())
                 : ListView.separated(
+                    physics: const AlwaysScrollableScrollPhysics(),
                     padding: const EdgeInsets.only(bottom: 80),
                     itemCount: list.length,
                     separatorBuilder: (_, __) => const SizedBox(height: 8),
@@ -180,6 +197,7 @@ class _AddressSelectionPageState extends State<AddressSelectionPage> {
 
   Widget _desktopBody(List<AddressModel> list) {
     return SingleChildScrollView(
+      physics: const AlwaysScrollableScrollPhysics(),
       padding: const EdgeInsets.symmetric(vertical: 24),
       child: CenteredContent(
         maxWidth: _desktopMaxWidth,

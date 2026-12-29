@@ -1,5 +1,7 @@
+import 'dart:async';
 // views/screens/product_detail.dart
 import 'package:flutter/material.dart';
+import 'package:persian_ball/views/widgets/pull_to_refresh.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:persian_ball/utils/has_content.dart';
@@ -89,12 +91,12 @@ class _ProductDetailViewState extends State<ProductDetailView>
   /// اسلاید فعلی گالری تا با تعویض رنگ همان اسلاید حفظ شود
   int _carouselIndex = 0;
 
-  /// شناسه‌ی محصولی که واریانت اولیه‌اش یک‌بار ست شده است.
+  /// محصولی که واریانتش یک‌بار ست شده است؛ با تازه‌سازی شیءِ تازه می‌آید.
   ///
   /// مهم: قبلاً رویداد «انتخاب واریانت اول» در هر بار build ارسال می‌شد، پس
   /// هر setState (مثلاً عوض‌کردن تصویر گالری) رنگ انتخابی کاربر را به رنگ
   /// اول برمی‌گرداند و تغییر رنگ عملاً کار نمی‌کرد.
-  int? _variantInitializedFor;
+  ProductDetail? _variantInitializedFor;
 
   /// دکمه‌ی گرد سبد در نوار پایین/پنل دسکتاپ؛ بعد از افزودن موفق «پر» می‌شود.
   final GlobalKey<CartPopButtonState> _cartButtonKey =
@@ -211,17 +213,13 @@ class _ProductDetailViewState extends State<ProductDetailView>
           if (state is ProductDetailLoading) {
             return _buildLoading();
           } else if (state is ProductDetailError) {
-            return RefreshIndicator(
-              color: AppColor.pitchGreen,
-              backgroundColor: AppColor.card,
+            return PullToRefresh(
               onRefresh: _refresh,
               child: _buildError(state.message, context),
             );
           } else if (state is ProductDetailLoaded) {
             _ensureInitialVariant(state.product);
-            return RefreshIndicator(
-              color: AppColor.pitchGreen,
-              backgroundColor: AppColor.card,
+            return PullToRefresh(
               onRefresh: _refresh,
               child: _buildProductContent(state.product, context),
             );
@@ -235,8 +233,8 @@ class _ProductDetailViewState extends State<ProductDetailView>
 
   /// فقط یک‌بار برای هر محصول، رنگ/سایز اولیه را انتخاب می‌کند
   void _ensureInitialVariant(ProductDetail product) {
-    if (_variantInitializedFor == product.id) return;
-    _variantInitializedFor = product.id;
+    if (identical(_variantInitializedFor, product)) return;
+    _variantInitializedFor = product;
 
     // تصویر شاخص محصول به انتهای گالری اضافه می‌شود (فقط یک‌بار، وگرنه در
     // هر build لیست بزرگ‌تر می‌شد)
@@ -246,7 +244,7 @@ class _ProductDetailViewState extends State<ProductDetailView>
 
     // رنگِ بی‌سایز هم انتخاب می‌شود (سایز null)؛ وگرنه صفحه برای همیشه روی
     // اسکلت می‌ماند.
-    final initial = initialVariantOf(product.variants);
+    final initial = _sameChoiceIn(product) ?? initialVariantOf(product.variants);
     if (initial == null) return;
     // ارسال بعد از پایان فریم، تا در حین build رویداد فرستاده نشود
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -257,14 +255,32 @@ class _ProductDetailViewState extends State<ProductDetailView>
     });
   }
 
+  /// بعدِ تازه‌سازی، همان رنگ و سایزی که کاربر انتخاب کرده بود با قیمت و
+  /// موجودیِ تازه؛ null اگر دیگر نیست.
+  (ProductVariant, SizeVariant?)? _sameChoiceIn(ProductDetail product) {
+    final (ProductVariant?, SizeVariant?) old =
+        switch (context.read<ProductDetailVariantBloc>().state) {
+      ProductDetailSizeChanged s => (s.productVariant, s.productSize),
+      ProductDetailChangedState s => (s.productVariant, s.productSize),
+      _ => (null, null),
+    };
+    for (final v in product.variants) {
+      if (v.id != old.$1?.id || !v.isActive) continue;
+      if (old.$2 == null) return v.sizeVariants.isEmpty ? (v, null) : null;
+      for (final size in v.sizeVariants) {
+        if (size.id == old.$2!.id) return (v, size);
+      }
+    }
+    return null;
+  }
+
   /// «کشیدن برای تازه‌سازی»: جزییات محصول را دوباره می‌گیرد و تا رسیدن
   /// وضعیت نهاییِ بلاک منتظر می‌ماند تا حلقه‌ی نشانگر زودتر از داده محو نشود.
-  Future<void> _refresh() async {
-    final bloc = context.read<ProductDetailBloc>();
-    bloc.add(FetchProductDetail(widget.productId, refresh: true));
-    await bloc.stream
-        .firstWhere((s) => s is! ProductDetailLoading)
-        .timeout(const Duration(seconds: 20), onTimeout: () => bloc.state);
+  Future<bool> _refresh() {
+    final done = Completer<bool>();
+    context.read<ProductDetailBloc>().add(
+        FetchProductDetail(widget.productId, refresh: true, done: done));
+    return done.future;
   }
 
   Widget _buildLoading() {

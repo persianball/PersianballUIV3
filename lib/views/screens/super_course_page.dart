@@ -4,6 +4,12 @@
 // هر دوره صفحه‌ی خودش را دارد (برنامه‌ی هفتگی، ویدیوها، خرید)، پس ضربه روی
 // هر گام همان /course/<id> را باز می‌کند.
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:persian_ball/bloc/cart/cart_bloc.dart';
+import 'package:persian_ball/utils/login_prompt.dart';
+import 'package:persian_ball/views/widgets/app_buttons.dart';
+import 'package:persian_ball/views/widgets/pull_to_refresh.dart';
+import 'package:persian_ball/services/course_service.dart';
 import 'package:persian_ball/views/widgets/near_viewport.dart';
 import 'package:persian_ball/constant/app_breakpoints.dart';
 import 'package:persian_ball/constant/app_color.dart';
@@ -51,25 +57,32 @@ class _SuperCoursePageState extends State<SuperCoursePage> {
     _load();
   }
 
-  Future<void> _load() async {
+  Future<bool> _load() async {
     setState(() {
       _loading = true;
       _error = null;
     });
     try {
       final sc = await SuperCourseService.fetchDetail(widget.idOrSlug);
-      if (!mounted) return;
+      if (!mounted) return true;
       setState(() {
         _data = sc;
         _loading = false;
       });
+      return true;
     } catch (e) {
-      if (!mounted) return;
+      if (!mounted) return false;
       setState(() {
         _loading = false;
         _error = e.toString().replaceFirst('Exception: ', '');
       });
+      return false;
     }
+  }
+
+  Future<bool> _refresh() {
+    CourseService.clearCache();
+    return _load();
   }
 
   @override
@@ -84,7 +97,7 @@ class _SuperCoursePageState extends State<SuperCoursePage> {
           foregroundColor: AppColor.onSurface,
           elevation: 0,
           centerTitle: true,
-          title: const Text('مسیر آموزشی',
+          title: const Text('دوره جامع',
               style: TextStyle(
                   fontFamily: 'Estedad',
                   fontSize: 16,
@@ -95,10 +108,11 @@ class _SuperCoursePageState extends State<SuperCoursePage> {
             ? (_loading
                 ? const Center(
                     child: CircularProgressIndicator(color: AppColor.goldEnd))
-                : _errorView())
-            : RefreshIndicator(
-                color: AppColor.goldEnd,
-                onRefresh: _load,
+                : PullToRefresh(
+                    onRefresh: _refresh,
+                    child: PullToRefresh.fill(_errorView())))
+            : PullToRefresh(
+                onRefresh: _refresh,
                 child: ListView(
                   physics: const AlwaysScrollableScrollPhysics(),
                   padding: const EdgeInsets.only(bottom: 32),
@@ -198,6 +212,11 @@ class _SuperCoursePageState extends State<SuperCoursePage> {
             ],
           ),
         ),
+        if (sc.price > 0)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+            child: _BuyBox(superCourse: sc),
+          ),
         if (sc.description.isNotEmpty)
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
@@ -216,7 +235,7 @@ class _SuperCoursePageState extends State<SuperCoursePage> {
             padding: const EdgeInsets.fromLTRB(16, 20, 16, 0),
             child: IntroVideo(
               key: ValueKey(sc.video),
-              title: 'ویدیوی معرفی مسیر',
+              title: 'ویدیوی معرفی دوره',
               videoUrl: sc.video,
               posterUrl: hasContent(sc.videoThumbnail)
                   ? superCourseMediaUrl(sc.videoThumbnail)
@@ -225,7 +244,7 @@ class _SuperCoursePageState extends State<SuperCoursePage> {
           ),
         const Padding(
           padding: EdgeInsets.fromLTRB(16, 24, 16, 12),
-          child: Text('دوره‌های این مسیر به ترتیب',
+          child: Text('دوره‌های داخل این مجموعه',
               style: TextStyle(
                   fontFamily: 'Estedad',
                   fontSize: 16,
@@ -235,7 +254,7 @@ class _SuperCoursePageState extends State<SuperCoursePage> {
         if (sc.courses.isEmpty)
           const Padding(
             padding: EdgeInsets.symmetric(horizontal: 16),
-            child: Text('دوره‌های این مسیر به‌زودی اضافه می‌شوند.',
+            child: Text('دوره‌های این مجموعه به‌زودی اضافه می‌شوند.',
                 style: TextStyle(
                     fontFamily: 'Estedad',
                     fontSize: 13,
@@ -376,5 +395,82 @@ class _SuperCoursePageState extends State<SuperCoursePage> {
                   fontSize: 11.5,
                   color: AppColor.onSurfaceVariant)),
         ],
+      );
+}
+
+/// قیمتِ خودِ دوره‌ی جامع و افزودنش به سبد، جدا از دوره‌های داخلش.
+class _BuyBox extends StatelessWidget {
+  const _BuyBox({required this.superCourse});
+
+  final SuperCourse superCourse;
+
+  Future<void> _add(BuildContext context) async {
+    if (!await promptLoginIfNeeded(context) || !context.mounted) return;
+    context.read<CartBloc>().add(
+        AddCourseToCart(context, superCourse.id, 1, superCourse: true));
+  }
+
+  @override
+  Widget build(BuildContext context) => BlocConsumer<CartBloc, CartState>(
+        listener: (context, state) {
+          final message = switch (state) {
+            CartItemAdded s => s.message,
+            CartError s => s.message,
+            _ => null,
+          };
+          if (message == null ||
+              ModalRoute.of(context)?.isCurrent == false) return;
+          ScaffoldMessenger.of(context)
+            ..hideCurrentSnackBar()
+            ..showSnackBar(SnackBar(
+              content: Text(message,
+                  style: const TextStyle(fontFamily: 'Estedad')),
+              action: state is CartItemAdded
+                  ? SnackBarAction(
+                      label: 'مشاهده سبد',
+                      onPressed: () =>
+                          Navigator.of(context).pushNamed('/cart'))
+                  : null,
+            ));
+        },
+        builder: (context, state) => Container(
+          padding: const EdgeInsets.all(14),
+          decoration: ShapeDecoration(
+            color: AppColor.surfaceContainer,
+            shape: AppShapes.border(AppShapes.rLg),
+            shadows: AppColor.cardShadow,
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Wrap(
+                spacing: 10,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  Text('${thousandSeparator(superCourse.finalPrice)} تومان',
+                      style: const TextStyle(
+                          fontFamily: 'Estedad',
+                          fontSize: 18,
+                          fontWeight: FontWeight.w800,
+                          color: AppColor.ink)),
+                  if (superCourse.discountPercentage > 0)
+                    Text(thousandSeparator(superCourse.price),
+                        style: const TextStyle(
+                            fontFamily: 'Estedad',
+                            fontSize: 13,
+                            color: AppColor.onSurfaceVariant,
+                            decoration: TextDecoration.lineThrough)),
+                ],
+              ),
+              const SizedBox(height: 12),
+              GradientButton(
+                label: 'افزودن به سبد',
+                icon: const Icon(Icons.add_shopping_cart_rounded),
+                loading: state is CartLoading,
+                onPressed: () => _add(context),
+              ),
+            ],
+          ),
+        ),
       );
 }

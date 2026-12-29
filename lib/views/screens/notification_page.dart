@@ -9,6 +9,7 @@
 import 'package:firebase_messaging/firebase_messaging.dart' show AuthorizationStatus;
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
+import 'package:persian_ball/views/widgets/pull_to_refresh.dart';
 import 'package:persian_ball/services/push_notification_service.dart';
 import 'package:persian_ball/constant/app_breakpoints.dart';
 import 'package:persian_ball/constant/app_shapes.dart';
@@ -54,19 +55,19 @@ class _NotificationPageState extends State<NotificationPage> {
 
   int get _unread => _items.where((m) => !m.isRead).length;
 
-  Future<void> _load({bool more = false}) async {
+  Future<bool> _load({bool more = false}) async {
     if (!more) {
       final token = await AuthService.getToken();
       if (token == null || token.isEmpty) {
-        if (!mounted) return;
+        if (!mounted) return true;
         setState(() {
           _needsLogin = true;
           _loading = false;
         });
-        return;
+        return true;
       }
     }
-    if (!mounted) return;
+    if (!mounted) return true;
     setState(() {
       _needsLogin = false;
       if (more) {
@@ -79,7 +80,7 @@ class _NotificationPageState extends State<NotificationPage> {
     try {
       final page =
           await UserMessageService.fetch(nextUrl: more ? _nextUrl : null);
-      if (!mounted) return;
+      if (!mounted) return true;
       setState(() {
         if (!more) _items.clear();
         final seen = {for (final m in _items) m.id};
@@ -89,8 +90,9 @@ class _NotificationPageState extends State<NotificationPage> {
         _loadingMore = false;
       });
       _syncBadge();
+      return true;
     } catch (e) {
-      if (!mounted) return;
+      if (!mounted) return true;
       final msg = e.toString().replaceFirst('Exception: ', '');
       setState(() {
         _loading = false;
@@ -102,6 +104,7 @@ class _NotificationPageState extends State<NotificationPage> {
           _error = msg;
         }
       });
+      return false;
     }
   }
 
@@ -209,22 +212,25 @@ class _NotificationPageState extends State<NotificationPage> {
     );
   }
 
+  Widget _refreshable(Widget message) => PullToRefresh(
+      onRefresh: _load, child: PullToRefresh.fill(message));
+
   Widget _body() {
     if (_loading) {
       return const Center(
           child: CircularProgressIndicator(color: AppColor.goldEnd));
     }
     if (_needsLogin) {
-      return _message(
+      return _refreshable(_message(
         icon: Icons.lock_outline,
         title: 'وارد حساب کاربری نشده‌اید',
         subtitle: 'برای دیدن اعلان‌ها ابتدا وارد حساب کاربری شوید',
         action: 'ورود به حساب کاربری',
         onAction: _login,
-      );
+      ));
     }
     if (_error != null) {
-      return _message(
+      return _refreshable(_message(
         icon: Icons.wifi_off_rounded,
         title: 'اعلان‌ها دریافت نشد',
         subtitle: _error!,
@@ -233,14 +239,10 @@ class _NotificationPageState extends State<NotificationPage> {
           setState(() => _loading = true);
           _load();
         },
-      );
+      ));
     }
-    return RefreshIndicator(
-      color: AppColor.goldEnd,
-      onRefresh: () async {
-        _nextUrl = null;
-        await _load();
-      },
+    return PullToRefresh(
+      onRefresh: _load,
       child: _centerOnDesktop(ListView(
         controller: _scroll,
         physics: const AlwaysScrollableScrollPhysics(),

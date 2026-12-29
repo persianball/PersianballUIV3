@@ -1,6 +1,7 @@
 // lib/views/screens/addresses_page.dart
 // Standalone addresses manager page based on address_selection_page
 import 'package:flutter/material.dart';
+import 'package:persian_ball/views/widgets/pull_to_refresh.dart';
 import 'package:persian_ball/constant/app_breakpoints.dart';
 import 'package:persian_ball/constant/app_shapes.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -25,6 +26,14 @@ class _AddressesPageState extends State<AddressesPage> {
     context.read<AddressBloc>().add(LoadAddresses(context));
   }
 
+  Future<bool> _refresh() async {
+    final bloc = context.read<AddressBloc>();
+    final result = bloc.stream
+        .firstWhere((s) => s is AddressLoaded || s is AddressError);
+    bloc.add(LoadAddresses(context));
+    return await result is AddressLoaded;
+  }
+
   @override
   Widget build(BuildContext context) {
     return Directionality(
@@ -44,7 +53,9 @@ class _AddressesPageState extends State<AddressesPage> {
           shape: AppShapes.border(AppShapes.rMd),
           child: const Icon(Icons.add, color: AppColor.onGold),
         ),
-        body: BlocConsumer<AddressBloc, AddressState>(
+        body: PullToRefresh(
+          onRefresh: _refresh,
+          child: BlocConsumer<AddressBloc, AddressState>(
           listener: (context, state) {
             if (state is AddressError) {
               ScaffoldMessenger.of(context)
@@ -58,13 +69,15 @@ class _AddressesPageState extends State<AddressesPage> {
             if (state is AddressLoaded) {
               final list = state.list;
               if (list.isEmpty) {
-                return _EmptyAddresses(onCreate: _openCreateDialog);
+                return PullToRefresh.fill(
+                    _EmptyAddresses(onCreate: _openCreateDialog));
               }
               // دسکتاپ: گرید دو ستونه‌ی وسط‌چین؛ موبایل/تبلت: لیست قبلی
               if (AppBreakpoints.isDesktop(context)) {
                 return _desktopGrid(context, list);
               }
               return ListView.separated(
+                physics: const AlwaysScrollableScrollPhysics(),
                 padding: const EdgeInsets.only(top: 12, bottom: 96),
                 itemCount: list.length,
                 separatorBuilder: (_, __) => const SizedBox(height: 8),
@@ -74,8 +87,13 @@ class _AddressesPageState extends State<AddressesPage> {
                 ),
               );
             }
+            if (state is AddressError) {
+              return PullToRefresh.fill(
+                  LoadErrorView(message: state.message, onRetry: _refresh));
+            }
             return const SizedBox();
           },
+        ),
         ),
       ),
     );
@@ -111,6 +129,7 @@ class _AddressesPageState extends State<AddressesPage> {
       ));
     }
     return SingleChildScrollView(
+      physics: const AlwaysScrollableScrollPhysics(),
       padding: const EdgeInsets.only(top: 16, bottom: 96),
       child: Center(
         child: ConstrainedBox(
